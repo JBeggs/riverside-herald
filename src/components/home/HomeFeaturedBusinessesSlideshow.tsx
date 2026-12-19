@@ -77,10 +77,10 @@ export default function HomeFeaturedBusinessesSlideshow({
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:justify-between gap-4 mb-6 md:mb-8">
           <div>
             <h2 id={labelId} className="section-title text-2xl md:text-3xl font-serif tracking-tight">
-              Featured businesses
+              Featured Local Businesses
             </h2>
             <p className="mt-2 text-text-muted max-w-2xl text-sm md:text-base">
-              Local spots worth knowing — browse products, ratings, and how to get in touch.
+              Verified and featured listings first — browse products, ratings, and ways to get in touch.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">

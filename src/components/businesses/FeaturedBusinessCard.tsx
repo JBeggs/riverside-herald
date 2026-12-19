@@ -6,6 +6,7 @@ import SafeImage from '@/components/ui/SafeImage'
 import { getAbsoluteImageUrl, getLogoCardUrl, getMediaCardUrl } from '@/lib/image-utils'
 import { resolveBusinessLogo, resolveProductCardImage } from '@/lib/business-media'
 import { DEFAULT_CURRENCY, formatPrice } from '@/lib/format-price'
+import { formatBusinessLocality } from '@/lib/business-contact'
 
 const ShoppingBag = ({ className }: { className?: string }) => (
   <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -31,7 +32,10 @@ interface Business {
   description?: string
   industry?: string
   address_city?: string
+  address_suburb?: string
   city?: string
+  is_featured?: boolean
+  social_links?: Record<string, string>
   rating?: number
   review_count?: number
   website?: string
@@ -139,10 +143,12 @@ export default function FeaturedBusinessCard({
           </div>
         ) : null}
 
-        {(business.address_city || business.city) ? (
+        {formatBusinessLocality(business.address_suburb, business.address_city || business.city) ? (
           <div className="flex items-center space-x-2 mb-3 text-text-muted">
-            <MapPin className="w-4 h-4" />
-            <span className="text-sm">{business.address_city || business.city}</span>
+            <MapPin className="w-4 h-4 shrink-0" />
+            <span className="text-sm">
+              {formatBusinessLocality(business.address_suburb, business.address_city || business.city)}
+            </span>
           </div>
         ) : null}
 

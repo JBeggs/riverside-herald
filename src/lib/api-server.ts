@@ -291,9 +291,29 @@ export const serverNewsApi = {
 
   // Businesses
   businesses: {
-    list: (params?: { industry?: string; is_verified?: boolean; search?: string; owner?: string; skipTenant?: boolean }) =>
-      serverApi.get('/news/businesses/', { ...params, skipAuth: true }),
-    listEnhanced: async (params?: { industry?: string; is_verified?: boolean; search?: string; owner?: string; skipTenant?: boolean; includeProducts?: boolean }) => {
+    list: (params?: {
+      industry?: string
+      is_verified?: boolean
+      search?: string
+      owner?: string
+      skipTenant?: boolean
+      page?: number
+      ordering?: string
+      address_suburb?: string
+      status?: string
+    }) => serverApi.get('/news/businesses/', { ...params, skipAuth: true }),
+    listEnhanced: async (params?: {
+      industry?: string
+      is_verified?: boolean
+      search?: string
+      owner?: string
+      skipTenant?: boolean
+      includeProducts?: boolean
+      page?: number
+      ordering?: string
+      address_suburb?: string
+      status?: string
+    }) => {
       try {
         const businesses = await serverApi.get<any>('/news/businesses/', { ...params, skipAuth: true })
         const businessesArray = Array.isArray(businesses) ? businesses : (businesses?.results || [])
