@@ -18,6 +18,7 @@ import {
   resolveBusinessLogo,
   resolveProductCardImage,
 } from '@/lib/business-media'
+import { BUSINESS_DIRECTORY_ORDERING } from '@/lib/business-directory'
 
 interface Article {
   id: string
@@ -55,19 +56,24 @@ interface Business {
   description: string
   industry: string
   city: string
+  address_suburb?: string
   rating: number
   review_count?: number
   website_url?: string
+  website?: string
   phone?: string
   email?: string
   is_verified?: boolean
+  is_featured?: boolean
+  social_links?: Record<string, string>
   logo?: {
     file_url: string
     thumbnail_url?: string
   }
   cover_image?: {
     file_url: string
-    thumbnail_url?: string
+    thumbnail_url?: string | null
+    alt_text?: string
   }
   products?: Array<{
     id: string
@@ -151,23 +157,15 @@ async function getHomepageData() {
     }),
     )
 
-    // Get businesses with products for enhanced display
-    let businessesData: any
-    try {
-      businessesData = await serverNewsApi.businesses.listEnhanced({
-        skipTenant: true,
-        includeProducts: true,
-      })
-    } catch (businessError) {
-      console.error('Failed to fetch enhanced businesses, falling back to basic:', businessError)
-      try {
-        businessesData = await serverNewsApi.businesses.list({ skipTenant: true })
-      } catch (fallbackError) {
-        console.error('Basic business fetch failed:', fallbackError)
-        businessesData = []
-      }
-    }
-    const businessesArray = Array.isArray(businessesData) ? businessesData : (businessesData?.results || [])
+    const businessesData: unknown = await serverNewsApi.businesses.listEnhanced({
+      skipTenant: true,
+      includeProducts: true,
+      ordering: BUSINESS_DIRECTORY_ORDERING,
+      status: 'published',
+    })
+    const businessesArray = Array.isArray(businessesData)
+      ? businessesData
+      : ((businessesData as { results?: unknown[] })?.results || [])
     const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api').replace(/\/+$/, '')
     const businessHomeBannerBySlug = new Map<string, { file_url?: string; thumbnail_url?: string }>()
     await Promise.all(
@@ -198,7 +196,12 @@ async function getHomepageData() {
       })
     )
 
-    const businesses: Business[] = businessesArray.map((business: any) => {
+    const businesses: Business[] = (businessesArray as any[])
+      .filter((business) => {
+        const status = business.status
+        return status == null || status === '' || status === 'published'
+      })
+      .map((business: any) => {
       const mappedProducts = Array.isArray(business.products)
         ? business.products.map((product: any) => {
             const image = resolveProductCardImage(product)
@@ -206,25 +209,29 @@ async function getHomepageData() {
           })
         : []
       const bannerFromHomeHero = businessHomeBannerBySlug.get(String(business.slug || ''))
+      const name = String(business.name ?? '')
 
       return {
-        id: business.id,
-        name: business.name,
-        slug: business.slug,
-        description: business.description || '',
-        industry: business.industry || '',
-        city: business.address_city || business.city || '',
-        rating: parseFloat(business.rating) || 0,
-        review_count: business.review_count || 0,
-        website_url: business.website || business.website_url,
-        phone: business.phone,
-        email: business.email,
-        is_verified: business.is_verified,
+        id: String(business.id ?? ''),
+        name,
+        slug: String(business.slug ?? ''),
+        description: String(business.description ?? ''),
+        industry: String(business.industry ?? ''),
+        city: String(business.address_city ?? business.city ?? ''),
+        address_suburb: String(business.address_suburb ?? ''),
+        rating: parseFloat(String(business.rating ?? '0')) || 0,
+        review_count: Number(business.review_count ?? 0) || 0,
+        website_url: String(business.website ?? business.website_url ?? ''),
+        website: String(business.website ?? ''),
+        phone: business.phone ? String(business.phone) : undefined,
+        email: business.email ? String(business.email) : undefined,
+        is_verified: Boolean(business.is_verified),
+        is_featured: Boolean(business.is_featured),
+        social_links: (business.social_links as Record<string, string>) || {},
         logo: resolveBusinessLogo(business) ?? undefined,
-        ecommerce_slug: business.ecommerce_slug || undefined,
         cover_image: mapCoverImageForCard(
-          business.cover_image,
-          `${business.name} cover`,
+          business.cover_image as Parameters<typeof mapCoverImageForCard>[0],
+          `${name} cover`,
           bannerFromHomeHero,
         ) ?? undefined,
         products: mappedProducts,

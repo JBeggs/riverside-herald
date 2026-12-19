@@ -1,169 +1,252 @@
 'use client'
 
-import { useState, useMemo } from 'react'
-import { Search, Filter, X, Building2, MapPin, Star } from 'lucide-react'
-import { getLogoCardUrl, getMediaCardUrl, ARTICLE_IMAGE_PLACEHOLDER } from '@/lib/image-utils'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Search, Filter, X, Building2, MapPin, Loader2 } from 'lucide-react'
 import Link from 'next/link'
-import Image from 'next/image'
-// Using any for now to handle the transformed business data structure
-interface BusinessData {
-  id: string
-  name: string
-  slug?: string
-  description?: string
-  industry?: string
-  city?: string
-  state?: string
-  services?: string[]
-  is_verified: boolean
-  rating: number
-  review_count: number
-  logo?: { file_url: string; thumbnail_url?: string; alt_text: string } | null
-  cover_image?: { file_url: string; thumbnail_url?: string; alt_text: string } | null
-  website_url?: string
-  phone?: string
-}
+import { newsApi } from '@/lib/api'
+import { getApiErrorMessage } from '@/lib/api'
+import {
+  BUSINESS_DIRECTORY_ORDERING,
+  mapApiBusinessToDirectoryCard,
+  parseBusinessListResponse,
+} from '@/lib/business-directory'
+import { DirectoryBusinessCard, type GridBusinessListingCardBusiness } from '@/components/businesses/BusinessListingCard'
+import { ARTICLE_IMAGE_PLACEHOLDER, getLogoCardUrl, getMediaCardUrl } from '@/lib/image-utils'
 
 interface BusinessSearchAndFilterProps {
-  businesses: BusinessData[]
+  initialBusinesses: GridBusinessListingCardBusiness[]
+  initialCount: number
+  initialHasMore: boolean
   industries: string[]
+  suburbs: string[]
 }
 
-// Helper function to render stars for rating
-function renderStars(rating: number) {
-  const stars = []
-  const fullStars = Math.floor(rating)
-  const hasHalfStar = rating % 1 !== 0
-  
-  for (let i = 0; i < fullStars; i++) {
-    stars.push(
-      <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-    )
-  }
-  
-  if (hasHalfStar) {
-    stars.push(
-      <div key="half" className="relative">
-        <Star className="w-4 h-4 text-gray-300" />
-        <div className="absolute inset-0 overflow-hidden" style={{ width: '50%' }}>
-          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-        </div>
-      </div>
-    )
-  }
-  
-  const remainingStars = 5 - Math.ceil(rating)
-  for (let i = 0; i < remainingStars; i++) {
-    stars.push(
-      <Star key={`empty-${i}`} className="w-4 h-4 text-gray-300" />
-    )
-  }
-  
-  return stars
+function cardCoverSrc(business: GridBusinessListingCardBusiness): string {
+  const cover = getMediaCardUrl(business.cover_image)
+  if (cover) return cover
+  const logoSrc = getLogoCardUrl(business.logo)
+  if (logoSrc && logoSrc !== ARTICLE_IMAGE_PLACEHOLDER) return logoSrc
+  return ARTICLE_IMAGE_PLACEHOLDER
 }
 
-export function BusinessSearchAndFilter({ businesses, industries }: BusinessSearchAndFilterProps) {
+export function BusinessSearchAndFilter({
+  initialBusinesses,
+  initialCount,
+  initialHasMore,
+  industries,
+  suburbs,
+}: BusinessSearchAndFilterProps) {
   const [searchTerm, setSearchTerm] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [selectedIndustry, setSelectedIndustry] = useState('')
+  const [selectedSuburb, setSelectedSuburb] = useState('')
+  const [customSuburb, setCustomSuburb] = useState('')
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [isSuburbOpen, setIsSuburbOpen] = useState(false)
 
-  // Filter businesses based on search term and selected industry
-  const filteredBusinesses = useMemo(() => {
-    return businesses.filter(business => {
-      const matchesSearch = !searchTerm || 
-        business.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        business.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (business as any).address_city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        business.city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        business.industry?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        business.services?.some(service => 
-          service.toLowerCase().includes(searchTerm.toLowerCase())
-        )
+  const [businesses, setBusinesses] = useState(initialBusinesses)
+  const [totalCount, setTotalCount] = useState(initialCount)
+  const [hasMore, setHasMore] = useState(initialHasMore)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-      const matchesIndustry = !selectedIndustry || business.industry === selectedIndustry
+  const listRequestId = useRef(0)
 
-      return matchesSearch && matchesIndustry
-    })
-  }, [businesses, searchTerm, selectedIndustry])
+  const activeSuburb = selectedSuburb || customSuburb.trim()
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(searchTerm.trim()), 350)
+    return () => window.clearTimeout(timer)
+  }, [searchTerm])
+
+  const listParams = useMemo(
+    () => ({
+      ordering: BUSINESS_DIRECTORY_ORDERING,
+      search: debouncedSearch || undefined,
+      industry: selectedIndustry || undefined,
+      address_suburb: activeSuburb || undefined,
+    }),
+    [debouncedSearch, selectedIndustry, activeSuburb],
+  )
+
+  const fetchPage = useCallback(
+    async (pageNum: number, mode: 'replace' | 'append') => {
+      const requestId = ++listRequestId.current
+      if (mode === 'replace') setLoading(true)
+      else setLoadingMore(true)
+      setError(null)
+
+      try {
+        const data = await newsApi.businesses.list({ ...listParams, page: pageNum })
+        if (requestId !== listRequestId.current) return
+
+        const { count, next, results } = parseBusinessListResponse(data)
+        const mapped = results.map((row) => mapApiBusinessToDirectoryCard(row as Record<string, unknown>))
+
+        setTotalCount(count)
+        setHasMore(Boolean(next))
+        setPage(pageNum)
+        setBusinesses((prev) => (mode === 'append' ? [...prev, ...mapped] : mapped))
+      } catch (err) {
+        if (requestId !== listRequestId.current) return
+        setError(getApiErrorMessage(err, 'Could not load businesses. Check your connection and try again.'))
+        if (mode === 'replace') {
+          setBusinesses([])
+          setTotalCount(0)
+          setHasMore(false)
+        }
+      } finally {
+        if (requestId === listRequestId.current) {
+          setLoading(false)
+          setLoadingMore(false)
+        }
+      }
+    },
+    [listParams],
+  )
+
+  useEffect(() => {
+    const isDefaultFilters = !debouncedSearch && !selectedIndustry && !activeSuburb
+    if (isDefaultFilters) {
+      setBusinesses(initialBusinesses)
+      setTotalCount(initialCount)
+      setHasMore(initialHasMore)
+      setPage(1)
+      setError(null)
+      return
+    }
+    void fetchPage(1, 'replace')
+  }, [
+    debouncedSearch,
+    selectedIndustry,
+    activeSuburb,
+    fetchPage,
+    initialBusinesses,
+    initialCount,
+    initialHasMore,
+  ])
 
   const clearFilters = () => {
     setSearchTerm('')
+    setDebouncedSearch('')
     setSelectedIndustry('')
+    setSelectedSuburb('')
+    setCustomSuburb('')
+    setPage(1)
   }
 
-  const hasActiveFilters = searchTerm || selectedIndustry
+  const hasActiveFilters = Boolean(searchTerm || selectedIndustry || activeSuburb)
+  const showingCount = businesses.length
 
   return (
     <div className="bg-surface border-b border-border-default">
-      <div className="container-wide py-6">
-        {/* Search and Filter Controls */}
+      <div className="container-wide py-6 max-w-[100vw] overflow-x-hidden">
+        <div className="mb-6 rounded-xl border border-border-default bg-[rgb(var(--color-surface-raised)/0.35)] p-4 md:p-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold text-text">List your local business</h2>
+              <p className="mt-1 text-sm text-text-muted">
+                Add a free listing in a few minutes. New submissions are reviewed before they appear in the directory.
+              </p>
+            </div>
+            <Link
+              href="/businesses/create"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:opacity-90"
+            >
+              List your local business
+            </Link>
+          </div>
+        </div>
+
+        <div className="mb-6 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4 md:p-5">
+          <p className="text-sm md:text-base text-text">
+            <span className="font-semibold">No website yet?</span>{' '}
+            3 Pillars builds straightforward sites for local shops — contact forms, product pages, and hours that work on
+            phones.{' '}
+            <a
+              href="https://3pillars-frontend.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-primary underline hover:opacity-90"
+            >
+              See how it works
+            </a>
+          </p>
+        </div>
+
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-          {/* Search Bar */}
-          <div className="relative flex-1 max-w-lg">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-muted w-5 h-5" />
+          <div className="relative flex-1 max-w-lg min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-5 h-5" aria-hidden />
             <input
-              type="text"
-              placeholder="Search businesses by name, description, location, or services..."
+              type="search"
+              placeholder="Search businesses…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-border-default bg-bg text-text rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              className="w-full min-h-11 pl-10 pr-4 py-3 border border-border-default bg-bg text-text rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              aria-label="Search businesses"
             />
-            {searchTerm && (
+            {searchTerm ? (
               <button
+                type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-text-muted hover:text-text"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text"
+                aria-label="Clear search"
               >
                 <X className="w-5 h-5" />
               </button>
-            )}
+            ) : null}
           </div>
 
-          {/* Filter Controls */}
-          <div className="flex items-center space-x-4">
-            {/* Industry Filter */}
+          <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
               <button
-                onClick={() => setIsFilterOpen(!isFilterOpen)}
-                className={`flex items-center space-x-2 px-4 py-3 border rounded-lg transition-colors ${
-                  selectedIndustry 
-                    ? 'border-primary bg-primary/10 text-primary' 
+                type="button"
+                onClick={() => {
+                  setIsFilterOpen(!isFilterOpen)
+                  setIsSuburbOpen(false)
+                }}
+                className={`flex min-h-11 items-center gap-2 px-4 py-3 border rounded-lg transition-colors ${
+                  selectedIndustry
+                    ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border-default hover:border-neutral-400 text-text'
                 }`}
               >
-                <Filter className="w-4 h-4" />
-                <span className="text-sm font-medium">
-                  {selectedIndustry || 'All Industries'}
-                </span>
+                <Filter className="w-4 h-4 shrink-0" aria-hidden />
+                <span className="text-sm font-medium truncate max-w-[10rem]">{selectedIndustry || 'All industries'}</span>
               </button>
 
-              {isFilterOpen && (
-                <div className="absolute top-full left-0 mt-2 w-64 bg-surface border border-border-default rounded-lg shadow-lg z-10">
+              {isFilterOpen ? (
+                <div className="absolute top-full left-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-surface border border-border-default rounded-lg shadow-lg z-20">
                   <div className="p-4">
-                    <h3 className="text-sm font-semibold text-text mb-3">Filter by Industry</h3>
+                    <h3 className="text-sm font-semibold text-text mb-3">Industry</h3>
                     <div className="space-y-2 max-h-60 overflow-y-auto">
                       <button
+                        type="button"
                         onClick={() => {
                           setSelectedIndustry('')
                           setIsFilterOpen(false)
                         }}
                         className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${
-                          !selectedIndustry 
-                            ? 'bg-primary/10 text-primary font-medium' 
+                          !selectedIndustry
+                            ? 'bg-primary/10 text-primary font-medium'
                             : 'hover:bg-[rgb(var(--color-surface-raised)/0.85)] text-text'
                         }`}
                       >
-                        All Industries
+                        All industries
                       </button>
                       {industries.map((industry) => (
                         <button
+                          type="button"
                           key={industry}
                           onClick={() => {
                             setSelectedIndustry(industry)
                             setIsFilterOpen(false)
                           }}
                           className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${
-                            selectedIndustry === industry 
-                              ? 'bg-primary/10 text-primary font-medium' 
+                            selectedIndustry === industry
+                              ? 'bg-primary/10 text-primary font-medium'
                               : 'hover:bg-[rgb(var(--color-surface-raised)/0.85)] text-text'
                           }`}
                         >
@@ -173,222 +256,214 @@ export function BusinessSearchAndFilter({ businesses, industries }: BusinessSear
                     </div>
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
 
-            {/* Clear Filters */}
-            {hasActiveFilters && (
+            <div className="relative min-w-0 flex-1 sm:flex-none">
               <button
-                onClick={clearFilters}
-                className="flex items-center space-x-1 px-3 py-2 text-sm text-text-muted hover:text-text border border-border-default rounded-lg hover:bg-[rgb(var(--color-surface-raised)/0.85)]"
+                type="button"
+                onClick={() => {
+                  setIsSuburbOpen(!isSuburbOpen)
+                  setIsFilterOpen(false)
+                }}
+                className={`flex min-h-11 w-full sm:w-auto items-center gap-2 px-4 py-3 border rounded-lg transition-colors ${
+                  activeSuburb
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'border-border-default hover:border-neutral-400 text-text'
+                }`}
               >
-                <X className="w-4 h-4" />
-                <span>Clear</span>
+                <MapPin className="w-4 h-4 shrink-0" aria-hidden />
+                <span className="text-sm font-medium truncate max-w-[10rem]">{activeSuburb || 'All areas'}</span>
               </button>
-            )}
-          </div>
-        </div>
 
-        {/* Results Summary */}
-        <div className="flex items-center justify-between text-sm text-text-muted mb-6">
-          <span>
-            Showing {filteredBusinesses.length} of {businesses.length} businesses
-            {selectedIndustry && (
-              <span className="ml-1">in {selectedIndustry}</span>
-            )}
-          </span>
-          
-          {hasActiveFilters && (
-            <div className="flex items-center space-x-2">
-              <span>Filters:</span>
-              {searchTerm && (
-                <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs">
-                  Search: "{searchTerm}"
-                </span>
-              )}
-              {selectedIndustry && (
-                <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs">
-                  Industry: {selectedIndustry}
-                </span>
-              )}
+              {isSuburbOpen ? (
+                <div className="absolute top-full right-0 sm:left-0 sm:right-auto mt-2 w-72 max-w-[calc(100vw-2rem)] bg-surface border border-border-default rounded-lg shadow-lg z-20 p-4">
+                  <h3 className="text-sm font-semibold text-text mb-3">Area / suburb</h3>
+                  <input
+                    type="text"
+                    list="business-suburb-suggestions"
+                    value={customSuburb || selectedSuburb}
+                    onChange={(e) => {
+                      setCustomSuburb(e.target.value)
+                      setSelectedSuburb('')
+                    }}
+                    placeholder="Type a suburb"
+                    className="w-full min-h-10 px-3 py-2 border border-border-default rounded-lg bg-bg text-text text-sm"
+                  />
+                  <datalist id="business-suburb-suggestions">
+                    {suburbs.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                  <SuburbQuickPicks
+                    suburbs={suburbs}
+                    selectedSuburb={selectedSuburb}
+                    onPick={(s) => {
+                      setSelectedSuburb(s)
+                      setCustomSuburb('')
+                      setIsSuburbOpen(false)
+                    }}
+                    onClear={() => {
+                      setSelectedSuburb('')
+                      setCustomSuburb('')
+                      setIsSuburbOpen(false)
+                    }}
+                  />
+                </div>
+              ) : null}
             </div>
-          )}
+
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="flex min-h-11 items-center gap-1 px-3 py-2 text-sm text-text-muted hover:text-text border border-border-default rounded-lg hover:bg-[rgb(var(--color-surface-raised)/0.85)]"
+              >
+                <X className="w-4 h-4" aria-hidden />
+                Clear
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        {/* Filtered Results */}
-        {filteredBusinesses.length > 0 ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredBusinesses.map((business) => (
-              <article
-                key={business.id}
-              className="bg-surface rounded-xl shadow-sm hover:shadow-lg transition-shadow duration-200 overflow-hidden border border-border-default"
-              >
-                {/* Business Image */}
-                <div className="relative h-40 overflow-hidden">
-                  {getMediaCardUrl(business.cover_image) ? (
-                    <Image
-                      src={getMediaCardUrl(business.cover_image)}
-                      alt={business.cover_image?.alt_text || business.name}
-                      fill
-                      className="object-cover hover:scale-105 transition-transform duration-200"
-                    />
-                  ) : (() => {
-                    const logoSrc = getLogoCardUrl(business.logo)
-                    return logoSrc && logoSrc !== ARTICLE_IMAGE_PLACEHOLDER ? (
-                    <div className="w-full h-full bg-[rgb(var(--color-surface-raised)/0.85)] flex items-center justify-center">
-                      <Image
-                        src={logoSrc}
-                        alt={business.logo?.alt_text || business.name}
-                        width={80}
-                        height={80}
-                        className="object-contain"
-                      />
-                    </div>
-                    ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center">
-                      <span className="text-white text-3xl font-bold">
-                        {business.name.charAt(0)}
-                      </span>
-                    </div>
-                    )
-                  })()}
-                  
-                  {/* Industry Badge */}
-                  {business.industry && (
-                    <div className="absolute top-3 left-3">
-                      <span className="px-2 py-1 bg-black bg-opacity-70 text-white text-xs font-medium rounded-full">
-                        {business.industry}
-                      </span>
-                    </div>
-                  )}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm text-text-muted mb-6">
+          <span aria-live="polite">
+            Showing {showingCount} of {totalCount} business{totalCount === 1 ? '' : 'es'}
+            {selectedIndustry ? <span className="ml-1">in {selectedIndustry}</span> : null}
+            {activeSuburb ? <span className="ml-1">in {activeSuburb}</span> : null}
+          </span>
+          {loading ? (
+            <span className="inline-flex items-center gap-2 text-text-muted">
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
+              Loading…
+            </span>
+          ) : null}
+        </div>
 
-                  {/* Verification Badge */}
-                  {business.is_verified && (
-                    <div className="absolute top-3 right-3">
-                      <div className="flex items-center space-x-1 px-2 py-1 bg-green-600 text-white rounded-full text-xs font-medium">
-                        <Star className="w-3 h-3 fill-current" />
-                        <span>Verified</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Business Info */}
-                <div className="p-5">
-                  {/* Title */}
-                  <h3 className="text-lg font-bold text-text mb-2 line-clamp-1">
-                    {business.name}
-                  </h3>
-
-                  {/* Rating */}
-                  <div className="flex items-center space-x-2 mb-3">
-                    <div className="flex items-center space-x-1">
-                      {renderStars(business.rating)}
-                    </div>
-                    <span className="text-xs text-text-muted">
-                      {business.rating.toFixed(1)} ({business.review_count})
-                    </span>
-                  </div>
-
-                  {/* Description */}
-                  {business.description && (
-                    <p className="text-text-muted text-sm mb-3 line-clamp-2">
-                      {business.description}
-                    </p>
-                  )}
-
-                  {/* Location */}
-                  {business.city && (
-                    <div className="flex items-center space-x-1 mb-3">
-                      <MapPin className="w-3 h-3 text-text-muted" />
-                      <span className="text-xs text-text-muted">
-                        {business.city}{business.state ? `, ${business.state}` : ''}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Services */}
-                  {business.services && business.services.length > 0 && (
-                    <div className="mb-3">
-                      <div className="flex flex-wrap gap-1">
-                        {business.services.slice(0, 2).map((service, index) => (
-                          <span 
-                            key={index}
-                            className="px-2 py-1 bg-[rgb(var(--color-surface-raised)/0.85)] text-text-muted text-xs rounded-full"
-                          >
-                            {service}
-                          </span>
-                        ))}
-                        {business.services.length > 2 && (
-                          <span className="px-2 py-1 bg-[rgb(var(--color-surface-raised)/0.85)] text-text-muted text-xs rounded-full">
-                            +{business.services.length - 2} more
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Actions */}
-                  <div className="pt-3 border-t border-border-default">
-                    {business.slug ? (
-                      <Link 
-                        href={`/businesses/${business.slug}`}
-                        className="block w-full text-center px-4 py-2 bg-primary text-on-primary text-sm font-medium rounded-lg hover:opacity-90 transition-colors"
-                      >
-                        View Details
-                      </Link>
-                    ) : (
-                      <div className="flex items-center justify-between">
-                        {business.phone && (
-                          <a 
-                            href={`tel:${business.phone}`}
-                            className="text-sm text-primary hover:opacity-80"
-                          >
-                            Call Now
-                          </a>
-                        )}
-                        {business.website_url && (
-                          <a 
-                            href={business.website_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-sm text-primary hover:opacity-80"
-                          >
-                            Visit Website
-                          </a>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          /* No Results */
-          <div className="text-center py-16">
-            <Building2 className="w-16 h-16 text-text-muted mx-auto mb-6" />
-            <h3 className="text-2xl font-bold text-text mb-4">No Businesses Found</h3>
-            <p className="text-text-muted mb-8">
-              No businesses match your current search criteria. Try adjusting your filters or search terms.
-            </p>
+        {error ? (
+          <div className="mb-6 rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/30 dark:border-red-800 px-4 py-3 text-sm text-red-800 dark:text-red-200">
+            <p>{error}</p>
             <button
-              onClick={clearFilters}
-              className="inline-flex items-center px-6 py-3 bg-primary text-on-primary font-semibold rounded-lg hover:opacity-90 transition-colors"
+              type="button"
+              onClick={() => void fetchPage(1, 'replace')}
+              className="mt-2 font-semibold underline hover:opacity-90"
             >
-              Clear All Filters
+              Try again
             </button>
           </div>
-        )}
+        ) : null}
+
+        {!loading && !error && businesses.length > 0 ? (
+          <>
+            <div
+              className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+              data-cy="businesses-list"
+            >
+              {businesses.map((business) => (
+                <DirectoryBusinessCard key={business.id} business={business} coverSrc={cardCoverSrc(business)} />
+              ))}
+            </div>
+
+            {hasMore ? (
+              <div className="mt-10 text-center">
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={() => void fetchPage(page + 1, 'append')}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border-default bg-surface px-8 py-3 text-sm font-semibold text-text shadow-sm hover:bg-[rgb(var(--color-surface-raised)/0.85)] disabled:opacity-50"
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
+                      Loading more…
+                    </>
+                  ) : (
+                    'Load more'
+                  )}
+                </button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        {!loading && !error && businesses.length === 0 ? (
+          <div className="text-center py-16">
+            <Building2 className="w-16 h-16 text-text-muted mx-auto mb-6" aria-hidden />
+            <h3 className="text-2xl font-bold text-text mb-4">No businesses found</h3>
+            <p className="text-text-muted mb-8 max-w-md mx-auto">
+              Nothing matches those filters. Try a different search or area, or list your business for free.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex min-h-11 items-center px-6 py-3 bg-primary text-on-primary font-semibold rounded-lg hover:opacity-90"
+                >
+                  Clear filters
+                </button>
+              ) : null}
+              <Link
+                href="/businesses/create"
+                className="inline-flex min-h-11 items-center px-6 py-3 border border-border-default font-semibold rounded-lg hover:bg-[rgb(var(--color-surface-raised)/0.85)]"
+              >
+                List your business
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </div>
 
-      {/* Click outside to close filter */}
-      {isFilterOpen && (
-        <div
-          className="fixed inset-0 z-5"
-          onClick={() => setIsFilterOpen(false)}
+      {(isFilterOpen || isSuburbOpen) && (
+        <button
+          type="button"
+          className="fixed inset-0 z-10 cursor-default bg-transparent"
+          aria-label="Close filters"
+          onClick={() => {
+            setIsFilterOpen(false)
+            setIsSuburbOpen(false)
+          }}
         />
       )}
+    </div>
+  )
+}
+
+function SuburbQuickPicks({
+  suburbs,
+  selectedSuburb,
+  onPick,
+  onClear,
+}: {
+  suburbs: string[]
+  selectedSuburb: string
+  onPick: (s: string) => void
+  onClear: () => void
+}) {
+  if (suburbs.length === 0) return null
+  return (
+    <div className="mt-3 flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+      <button
+        type="button"
+        onClick={onClear}
+        className={`px-2 py-1 text-xs rounded-full border ${
+          !selectedSuburb ? 'border-primary bg-primary/10 text-primary' : 'border-border-default text-text-muted'
+        }`}
+      >
+        All areas
+      </button>
+      {suburbs.map((s) => (
+        <button
+          type="button"
+          key={s}
+          onClick={() => onPick(s)}
+          className={`px-2 py-1 text-xs rounded-full border ${
+            selectedSuburb === s ? 'border-primary bg-primary/10 text-primary' : 'border-border-default text-text-muted'
+          }`}
+        >
+          {s}
+        </button>
+      ))}
     </div>
   )
 }
