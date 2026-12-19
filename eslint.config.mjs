@@ -32,5 +32,6 @@ export default defineConfig([
     'next-env.d.ts',
     'coverage/**',
     'cypress/**',
+    'automation/**',
   ]),
 ])

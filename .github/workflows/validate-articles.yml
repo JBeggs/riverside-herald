@@ -1,0 +1,50 @@
+name: Validate Articles
+
+on:
+  pull_request:
+    paths:
+      - 'automation/**'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check Python syntax
+        run: |
+          echo "Checking Python syntax in automation/scripts/"
+          python3 -m py_compile automation/scripts/publish_article.py
+          python3 -m py_compile automation/scripts/fetch_commons_photo.py
+          python3 -m py_compile automation/scripts/cursor_research.py
+          python3 -m py_compile automation/scripts/validate_articles.py
+          python3 -m py_compile automation/scripts/test_pipeline.py
+          echo "✓ All Python files have valid syntax"
+
+      - name: Run pipeline tests
+        run: |
+          echo "Running pipeline unit tests"
+          python3 automation/scripts/test_pipeline.py
+
+      - name: Validate article JSONs
+        run: |
+          echo "Validating article JSON files"
+          
+          # Find all JSON files in automation/articles/
+          shopt -s nullglob
+          json_files=(automation/articles/*.json)
+          
+          if [ ${#json_files[@]} -eq 0 ]; then
+            echo "No article JSON files found in automation/articles/ - skipping validation"
+            exit 0
+          fi
+          
+          echo "Found ${#json_files[@]} article JSON file(s) to validate"
+          python3 automation/scripts/validate_articles.py "${json_files[@]}"

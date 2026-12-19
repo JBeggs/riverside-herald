@@ -1,0 +1,126 @@
+name: Publish Articles
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'automation/articles/*.json'
+  workflow_dispatch:
+    inputs:
+      article_path:
+        description: 'Path to specific article JSON (optional, publishes all changed if empty)'
+        required: false
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      RIVERSIDE_HERALD_EMAIL: ${{ secrets.RIVERSIDE_HERALD_EMAIL }}
+      RIVERSIDE_HERALD_PASSWORD: ${{ secrets.RIVERSIDE_HERALD_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check credentials
+        run: |
+          if [ -z "$RIVERSIDE_HERALD_EMAIL" ] || [ -z "$RIVERSIDE_HERALD_PASSWORD" ]; then
+            echo "ERROR: Missing required secrets RIVERSIDE_HERALD_EMAIL and/or RIVERSIDE_HERALD_PASSWORD"
+            echo "Please add these secrets in repository Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          echo "✓ Credentials configured"
+
+      - name: Determine articles to publish
+        id: articles
+        run: |
+          if [ -n "${{ inputs.article_path }}" ]; then
+            # Manual trigger with specific article
+            echo "Manual trigger for: ${{ inputs.article_path }}"
+            if [ -f "${{ inputs.article_path }}" ]; then
+              echo "files=${{ inputs.article_path }}" >> $GITHUB_OUTPUT
+            else
+              echo "ERROR: File not found: ${{ inputs.article_path }}"
+              exit 1
+            fi
+          else
+            # Automatic trigger - find changed article JSONs
+            echo "Finding changed article JSON files..."
+            
+            # Get list of changed files in this push
+            changed_files=$(git diff --name-only HEAD~1 HEAD -- 'automation/articles/*.json' 2>/dev/null || echo "")
+            
+            if [ -z "$changed_files" ]; then
+              echo "No article JSON files changed in this push"
+              echo "files=" >> $GITHUB_OUTPUT
+            else
+              echo "Changed files:"
+              echo "$changed_files"
+              # Convert newlines to spaces for output
+              files_list=$(echo "$changed_files" | tr '\n' ' ')
+              echo "files=$files_list" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      - name: Publish articles
+        if: steps.articles.outputs.files != ''
+        run: |
+          echo "Publishing articles..."
+          
+          # Track results
+          success=0
+          skipped=0
+          failed=0
+          
+          for article in ${{ steps.articles.outputs.files }}; do
+            echo ""
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "Processing: $article"
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            
+            if [ ! -f "$article" ]; then
+              echo "⚠️  File not found (may have been deleted): $article"
+              continue
+            fi
+            
+            # Run publish script
+            if python3 automation/scripts/publish_article.py "$article" --status published; then
+              # Check if it was skipped (already exists) or created
+              if python3 automation/scripts/publish_article.py "$article" --status published 2>&1 | grep -q "SKIPPED"; then
+                echo "⏭️  Skipped (already exists)"
+                ((skipped++))
+              else
+                echo "✅ Published successfully"
+                ((success++))
+              fi
+            else
+              echo "❌ Failed to publish"
+              ((failed++))
+            fi
+          done
+          
+          echo ""
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "Summary: $success published, $skipped skipped, $failed failed"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          
+          if [ $failed -gt 0 ]; then
+            exit 1
+          fi
+
+      - name: No articles to publish
+        if: steps.articles.outputs.files == ''
+        run: |
+          echo "No article JSON files to publish"
+          echo "This can happen when:"
+          echo "  - Only non-JSON files in automation/articles/ were changed"
+          echo "  - Articles were deleted rather than added"
+          echo "  - This was triggered manually without specifying an article_path"
