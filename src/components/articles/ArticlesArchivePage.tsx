@@ -4,7 +4,7 @@ import ArticlesFeaturedSplit from '@/components/articles/ArticlesFeaturedSplit'
 import RelatedArticleCard from '@/components/articles/RelatedArticleCard'
 import ArticlesTopicFilters from '@/components/articles/ArticlesTopicFilters'
 import { getArticleCardImageUrl } from '@/lib/image-utils'
-import { calculateReadingTime } from '@/lib/articles-archive'
+import { resolveReadingTimeMinutes } from '@/lib/articles-archive'
 
 const Plus = ({ className }: { className?: string }) => (
   <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -75,7 +75,10 @@ export default function ArticlesArchivePage({
               article={featuredArticle}
               imageUrl={getImageUrl(featuredArticle) || ''}
               locale={locale}
-              readingTimeMinutes={featuredArticle.read_time_minutes || calculateReadingTime(featuredArticle.content)}
+              readingTimeMinutes={resolveReadingTimeMinutes(
+                featuredArticle.read_time_minutes,
+                featuredArticle.content,
+              )}
             />
           </div>
         ) : null}
@@ -87,7 +90,7 @@ export default function ArticlesArchivePage({
             </h2>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8" data-cy="articles-list">
               {otherArticles.map((article: any) => {
-                const readingTime = article.read_time_minutes || calculateReadingTime(article.content)
+                const readingTime = resolveReadingTimeMinutes(article.read_time_minutes, article.content)
                 return (
                   <RelatedArticleCard
                     key={article.id}

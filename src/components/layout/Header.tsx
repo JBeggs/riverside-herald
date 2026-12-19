@@ -92,7 +92,7 @@ export async function Header() {
             </Link>
           </div>
 
-          <div className="flex items-center space-x-2 sm:space-x-4 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <nav className="hidden md:flex items-center space-x-8">
               <Link href="/" className="nav-link">
                 Home

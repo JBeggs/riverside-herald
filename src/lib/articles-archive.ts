@@ -1,10 +1,20 @@
 import { serverNewsApi } from '@/lib/api-server'
 import { mapMediaForCard } from '@/lib/image-utils'
 
+const WORDS_PER_MINUTE = 200
+
 export function calculateReadingTime(content: string): number {
-  const wordsPerMinute = 200
-  const wordCount = content.replace(/<[^>]*>/g, '').split(/\s+/).filter(Boolean).length
-  return Math.ceil(wordCount / wordsPerMinute)
+  const wordCount = (content || '').replace(/<[^>]*>/g, '').split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.ceil(wordCount / WORDS_PER_MINUTE))
+}
+
+/** Prefer stored minutes when positive; otherwise derive from content (minimum 1 min). */
+export function resolveReadingTimeMinutes(
+  stored: number | null | undefined,
+  content: string,
+): number {
+  if (typeof stored === 'number' && stored > 0) return stored
+  return calculateReadingTime(content)
 }
 
 export function mapListArticle(article: any) {

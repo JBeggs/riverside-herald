@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
 import SafeImage from '@/components/ui/SafeImage'
 
 describe('SafeImage', () => {
@@ -24,6 +24,54 @@ describe('SafeImage', () => {
 
     const img = screen.getByAltText('Cover default')
     expect(img.className).toContain('object-cover')
+  })
+
+  it('invokes onLoad once when the image fires load', () => {
+    const onLoad = vi.fn()
+    render(
+      <div className="relative h-40 w-full">
+        <SafeImage src="/test.jpg" alt="Loaded" fill onLoad={onLoad} />
+      </div>,
+    )
+
+    const img = screen.getByAltText('Loaded')
+    Object.defineProperty(img, 'complete', { value: true, configurable: true })
+    Object.defineProperty(img, 'naturalWidth', { value: 100, configurable: true })
+
+    fireEvent.load(img)
+
+    expect(onLoad).toHaveBeenCalledTimes(1)
+  })
+
+  it('invokes onLoad once for an already-complete image after layout', () => {
+    const onLoad = vi.fn()
+    const originalDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete')
+
+    Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+      get() {
+        return true
+      },
+      configurable: true,
+    })
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', {
+      get() {
+        return 120
+      },
+      configurable: true,
+    })
+
+    try {
+      render(
+        <div className="relative h-40 w-full">
+          <SafeImage src="/cached.jpg" alt="Cached" fill onLoad={onLoad} />
+        </div>,
+      )
+      expect(onLoad).toHaveBeenCalledTimes(1)
+    } finally {
+      if (originalDesc) {
+        Object.defineProperty(HTMLImageElement.prototype, 'complete', originalDesc)
+      }
+    }
   })
 
   it('supports non-fill images with natural height', () => {

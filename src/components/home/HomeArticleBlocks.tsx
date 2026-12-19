@@ -1,6 +1,5 @@
 'use client'
 
-import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { Clock } from 'lucide-react'
 import SafeImage from '@/components/ui/SafeImage'
@@ -18,12 +17,6 @@ export type HomeArticleBlockData = {
   read_time_minutes?: number
   views?: number
   category?: { name: string; color: string; slug?: string }
-}
-
-function revealClass(revealed: boolean) {
-  return revealed
-    ? 'opacity-100 pointer-events-auto transition-opacity duration-200'
-    : 'opacity-100 pointer-events-auto transition-opacity duration-200'
 }
 
 function ArticleCardSubtitle({
@@ -56,13 +49,11 @@ export function HomeFeaturedArticleBlock({
   imageUrl: string | null
   locale: string
 }) {
-  const [revealed, setRevealed] = useState(!imageUrl)
-  const onLoad = useCallback(() => setRevealed(true), [])
   const subtitle = trimArticleSubtitle(article.subtitle)
   const showExcerpt = shouldShowExcerptWithSubtitle(subtitle, article.excerpt)
 
   return (
-    <article className={`card-elevated p-4 md:p-6 ${revealClass(revealed)}`}>
+    <article className="card-elevated p-4 md:p-6">
       <div className="relative mb-4">
         {imageUrl ? (
           <div className="relative h-64 sm:h-80 md:h-96 lg:h-[500px] w-full overflow-hidden rounded-lg">
@@ -74,7 +65,6 @@ export function HomeFeaturedArticleBlock({
               imgClassName="object-cover"
               loading="eager"
               decoding="async"
-              onLoad={onLoad}
             />
             {article.category ? (
               <span
@@ -129,15 +119,11 @@ export function HomeSideArticleBlock({
   imageUrl: string | null
   locale: string
 }) {
-  const [revealed, setRevealed] = useState(!imageUrl)
-  const onLoad = useCallback(() => setRevealed(true), [])
   const subtitle = trimArticleSubtitle(article.subtitle)
   const href = `/articles/${article.slug}`
 
   return (
-    <article
-      className={`card overflow-hidden flex gap-3 md:gap-4 p-3 md:p-4 items-stretch ${revealClass(revealed)}`}
-    >
+    <article className="card overflow-hidden flex gap-3 md:gap-4 p-3 md:p-4 items-stretch">
       {imageUrl ? (
         <Link
           href={href}
@@ -153,7 +139,6 @@ export function HomeSideArticleBlock({
             imgClassName="object-cover object-center"
             loading="lazy"
             decoding="async"
-            onLoad={onLoad}
           />
         </Link>
       ) : null}
@@ -198,13 +183,11 @@ export function HomeGridArticleBlock({
   imageUrl: string | null
   locale: string
 }) {
-  const [revealed, setRevealed] = useState(!imageUrl)
-  const onLoad = useCallback(() => setRevealed(true), [])
   const subtitle = trimArticleSubtitle(article.subtitle)
   const showExcerpt = shouldShowExcerptWithSubtitle(subtitle, article.excerpt)
 
   return (
-    <article className={`card overflow-hidden ${revealClass(revealed)}`}>
+    <article className="card overflow-hidden">
       {imageUrl ? (
         <div className="relative h-40 sm:h-48 w-full">
           <SafeImage
@@ -212,7 +195,6 @@ export function HomeGridArticleBlock({
             alt=""
             fill
             imgClassName="object-cover"
-            onLoad={onLoad}
           />
           {article.category ? (
             <span
