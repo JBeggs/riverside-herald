@@ -1,6 +1,3 @@
-'use client'
-
-import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { User, Calendar, Clock } from 'lucide-react'
 import SafeImage from '@/components/ui/SafeImage'
@@ -30,16 +27,10 @@ export default function ArticlesFeaturedSplit({
   locale: string
   readingTimeMinutes: number
 }) {
-  const [revealed, setRevealed] = useState(false)
-  const onLoad = useCallback(() => setRevealed(true), [])
   const published = formatArticleDateShort(article.published_at, locale) || '—'
 
   return (
-    <article
-      className={`bg-surface rounded-2xl shadow-card overflow-hidden hover:shadow-md transition-shadow duration-200 border border-border-default ${
-        revealed ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-      } transition-opacity duration-200`}
-    >
+    <article className="bg-surface rounded-2xl shadow-card overflow-hidden hover:shadow-md transition-shadow duration-200 border border-border-default">
       <div className="md:flex">
         <div className="md:w-1/2 relative h-64 md:h-80 bg-[rgb(var(--color-surface-raised)/0.85)]">
           {imageUrl ? (
@@ -49,7 +40,6 @@ export default function ArticlesFeaturedSplit({
               fill
               loading="eager"
               imgClassName="object-cover"
-              onLoad={onLoad}
             />
           ) : null}
           {article.category ? (
@@ -81,10 +71,12 @@ export default function ArticlesFeaturedSplit({
               <Calendar className="w-4 h-4" />
               <span>{published}</span>
             </div>
-            <div className="flex items-center space-x-1">
-              <Clock className="w-4 h-4" />
-              <span>{readingTimeMinutes} min read</span>
-            </div>
+            {readingTimeMinutes > 0 ? (
+              <div className="flex items-center space-x-1">
+                <Clock className="w-4 h-4" />
+                <span>{readingTimeMinutes} min read</span>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex items-center space-x-6 text-sm text-text-muted">

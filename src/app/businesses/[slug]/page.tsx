@@ -10,6 +10,7 @@ import { getBusinessImageUrl as getBusinessImageUrlUtil, getAbsoluteImageUrl, ge
 import { mapCoverImageForCard, resolveBusinessLogo, resolveProductCardImage, getEcommerceCompanySlug } from '@/lib/business-media'
 import { buildListingStorefrontProductUrl } from '@/lib/product-urls'
 import { loadSiteSettingsMap, siteLabelFromMap } from '@/lib/site-settings'
+import { formatBusinessHours } from '@/lib/business-hours'
 
 function formatPhone(phone?: string): string {
   if (!phone) return ''
@@ -18,49 +19,6 @@ function formatPhone(phone?: string): string {
     return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`
   }
   return phone
-}
-
-function formatBusinessHours(hours?: any) {
-  if (!hours || typeof hours !== 'object') return null
-  
-  const daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-  const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  
-  return daysOfWeek.map((day, index) => {
-    const dayData = hours[day]
-    
-    // Handle object format { open: '...', close: '...' }
-    if (dayData && typeof dayData === 'object' && dayData.open && dayData.close) {
-      return {
-        day: dayNames[index],
-        hours: `${dayData.open} - ${dayData.close}`
-      }
-    } 
-    
-    // Handle object format { closed: true }
-    if (dayData && typeof dayData === 'object' && dayData.closed) {
-      return {
-        day: dayNames[index],
-        hours: 'Closed'
-      }
-    }
-
-    // Handle string format (e.g. "9:00 am to 5:00 pm")
-    if (typeof dayData === 'string' && dayData.trim() !== '') {
-      // Capitalize first letter if it's "closed"
-      const displayHours = dayData.toLowerCase() === 'closed' ? 'Closed' : dayData
-      return {
-        day: dayNames[index],
-        hours: displayHours
-      }
-    }
-
-    // Default to Closed
-    return {
-      day: dayNames[index],
-      hours: 'Closed'
-    }
-  })
 }
 
 function renderStars(rating: number, size: 'sm' | 'md' = 'md') {

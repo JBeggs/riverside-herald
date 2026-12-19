@@ -3,6 +3,7 @@
 import {
   useCallback,
   useLayoutEffect,
+  useRef,
   useState,
   type CSSProperties,
 } from 'react'
@@ -52,37 +53,43 @@ export default function SafeImage({
 }: SafeImageProps) {
   const [loaded, setLoaded] = useState(false)
   const [currentSrc, setCurrentSrc] = useState(src || PLACEHOLDER)
+  const imgRef = useRef<HTMLImageElement>(null)
+  const loadNotifiedRef = useRef(false)
 
-  const handleLoad = useCallback(
-    (e: React.SyntheticEvent<HTMLImageElement>) => {
-      const el = e.currentTarget
-      if (el.complete && el.naturalHeight > 0) {
-        setLoaded(true)
-        onLoad?.()
-      }
-    },
-    [onLoad],
-  )
-
-  const handleError = useCallback(() => {
-    setCurrentSrc(PLACEHOLDER)
+  const markLoaded = useCallback(() => {
+    if (loadNotifiedRef.current) return
+    loadNotifiedRef.current = true
     setLoaded(true)
     onLoad?.()
   }, [onLoad])
 
+  const handleLoad = useCallback(
+    (e: React.SyntheticEvent<HTMLImageElement>) => {
+      const el = e.currentTarget
+      if (el.complete && el.naturalWidth > 0) {
+        markLoaded()
+      }
+    },
+    [markLoaded],
+  )
+
+  const handleError = useCallback(() => {
+    setCurrentSrc(PLACEHOLDER)
+    markLoaded()
+  }, [markLoaded])
+
   useLayoutEffect(() => {
     setCurrentSrc(src || PLACEHOLDER)
     setLoaded(false)
+    loadNotifiedRef.current = false
   }, [src])
 
   useLayoutEffect(() => {
-    if (typeof window === 'undefined') return
-    const img = new window.Image()
-    img.src = currentSrc
-    if (img.complete && img.naturalHeight > 0) {
-      setLoaded(true)
+    const el = imgRef.current
+    if (el?.complete && el.naturalWidth > 0) {
+      markLoaded()
     }
-  }, [currentSrc])
+  }, [currentSrc, markLoaded])
 
   const wrapperClass = [
     fill ? 'absolute inset-0 overflow-hidden' : 'relative overflow-hidden',
@@ -119,6 +126,7 @@ export default function SafeImage({
         />
       ) : null}
       <img
+        ref={imgRef}
         src={currentSrc}
         alt={alt}
         className={imageClass}

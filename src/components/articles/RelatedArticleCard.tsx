@@ -1,6 +1,3 @@
-'use client'
-
-import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { Calendar, Clock } from 'lucide-react'
 import SafeImage from '@/components/ui/SafeImage'
@@ -30,16 +27,10 @@ export default function RelatedArticleCard({
   readingTime: number
   locale: string
 }) {
-  const [revealed, setRevealed] = useState(!imageUrl)
-  const onLoad = useCallback(() => setRevealed(true), [])
   const publishedDate = formatArticleDateShort(article.published_at, locale) || '—'
 
   return (
-    <article
-      className={`bg-surface rounded-xl shadow-card border border-border-default hover:shadow-md transition-shadow duration-200 overflow-hidden ${
-        revealed ? 'opacity-100 pointer-events-auto transition-opacity duration-200' : 'opacity-0 pointer-events-none transition-opacity duration-200'
-      }`}
-    >
+    <article className="bg-surface rounded-xl shadow-card border border-border-default hover:shadow-md transition-shadow duration-200 overflow-hidden">
       <Link href={`/articles/${article.slug}`}>
         {imageUrl ? (
           <div className="relative h-48 overflow-hidden">
@@ -48,7 +39,6 @@ export default function RelatedArticleCard({
               alt=""
               fill
               imgClassName="object-cover hover:scale-105 transition-transform duration-200"
-              onLoad={onLoad}
             />
             {article.category ? (
               <div className="absolute top-4 left-4">
@@ -69,17 +59,19 @@ export default function RelatedArticleCard({
 
           {article.excerpt ? <p className="text-text-muted mb-4 line-clamp-2">{article.excerpt}</p> : null}
 
-          <div className="flex items-center justify-between text-sm text-text-muted">
-            <div className="flex items-center space-x-4">
-              <span>{article.author_name || 'Staff Writer'}</span>
-              <div className="flex items-center space-x-1">
-                <Calendar className="w-3 h-3" />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-text-muted">
+            <span className="truncate">{article.author_name || 'Staff Writer'}</span>
+            <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 shrink-0">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Calendar className="w-3 h-3 shrink-0" />
                 <span>{publishedDate}</span>
-              </div>
-            </div>
-            <div className="flex items-center space-x-1">
-              <Clock className="w-3 h-3" />
-              <span>{readingTime} min</span>
+              </span>
+              {readingTime > 0 ? (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <Clock className="w-3 h-3 shrink-0" />
+                  <span>{readingTime} min</span>
+                </span>
+              ) : null}
             </div>
           </div>
 

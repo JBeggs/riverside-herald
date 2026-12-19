@@ -1,6 +1,5 @@
 'use client'
 
-import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { MapPin, Phone, Globe, Star, CheckCircle } from 'lucide-react'
 
@@ -135,23 +134,16 @@ export function DirectoryBusinessCard({
   business: GridBusinessListingCardBusiness
   coverSrc: string
 }) {
-  const [revealed, setRevealed] = useState(false)
-  const onLoad = useCallback(() => setRevealed(true), [])
   const locality = formatBusinessLocality(business.address_suburb, business.city, business.state)
 
   return (
-    <article
-      className={`bg-surface rounded-xl shadow-sm hover:shadow-lg transition-shadow duration-200 overflow-hidden border border-border-default min-w-0 ${
-        revealed ? 'opacity-100' : 'opacity-0'
-      }`}
-    >
+    <article className="bg-surface rounded-xl shadow-sm hover:shadow-lg transition-shadow duration-200 overflow-hidden border border-border-default min-w-0">
       <div className="relative h-40 overflow-hidden">
         <SafeImage
           src={coverSrc}
           alt=""
           fill
           imgClassName="object-cover hover:scale-105 transition-transform duration-200"
-          onLoad={onLoad}
         />
         {business.industry ? (
           <div className="absolute top-3 left-3 max-w-[70%]">
@@ -216,16 +208,10 @@ export function FeaturedBusinessListingCard({
   business: BusinessListingCardBusiness
   coverSrc: string
 }) {
-  const [revealed, setRevealed] = useState(false)
-  const onLoad = useCallback(() => setRevealed(true), [])
   const locality = formatBusinessLocality(business.address_suburb, business.city, business.state)
 
   return (
-    <article
-      className={`bg-surface rounded-2xl shadow-lg hover:shadow-xl transition-shadow duration-200 overflow-hidden border border-border-default ${
-        revealed ? 'opacity-100 pointer-events-auto transition-opacity duration-200' : 'opacity-0 pointer-events-none transition-opacity duration-200'
-      }`}
-    >
+    <article className="bg-surface rounded-2xl shadow-lg hover:shadow-xl transition-shadow duration-200 overflow-hidden border border-border-default">
       <div className="relative h-48 overflow-hidden">
         <SafeImage
           src={coverSrc}
@@ -233,7 +219,6 @@ export function FeaturedBusinessListingCard({
           fill
           loading="eager"
           imgClassName="object-cover"
-          onLoad={onLoad}
         />
         {business.is_verified ? (
           <div className="absolute top-4 right-4">
