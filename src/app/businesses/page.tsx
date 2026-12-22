@@ -2,6 +2,12 @@ import { serverNewsApi } from '@/lib/api-server'
 import type { Metadata } from 'next'
 import { BusinessSearchAndFilter } from '@/components/businesses/BusinessSearchAndFilter'
 import { loadSiteSettingsMap, siteLabelFromMap } from '@/lib/site-settings'
+import {
+  BUSINESSES_OG_IMAGE_ALT,
+  BUSINESSES_OG_IMAGE_PATH,
+  buildSocialMetadata,
+  resolveMetadataOrigin,
+} from '@/lib/social-metadata'
 import { getEcommerceCompanySlug, mapCoverImageForCard, resolveBusinessLogo } from '@/lib/business-media'
 import {
   BUSINESS_DIRECTORY_ORDERING,
@@ -12,12 +18,22 @@ import {
 } from '@/lib/business-directory'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const map = await loadSiteSettingsMap()
-  const name = siteLabelFromMap(map, 'site_name', 'News')
+  const [map, origin] = await Promise.all([loadSiteSettingsMap(), resolveMetadataOrigin()])
+  const name = siteLabelFromMap(map, 'site_name', 'Riverside Herald')
+  const title = `${name} Local Business Directory for Broederstroom, Hartbeespoort & Brits`
+  const description =
+    'Find local businesses in Broederstroom, Hartbeespoort and Brits. Discover services, read reviews, and support local entrepreneurs.'
   return {
-    title: `Local Businesses | ${name}`,
-    description:
-      'Discover and connect with local businesses in your community. Find services, read reviews, and support local entrepreneurs.',
+    title,
+    description,
+    ...buildSocialMetadata({
+      origin,
+      title,
+      description,
+      imagePath: BUSINESSES_OG_IMAGE_PATH,
+      imageAlt: BUSINESSES_OG_IMAGE_ALT,
+      url: `${origin}/businesses`,
+    }),
   }
 }
 

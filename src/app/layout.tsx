@@ -23,6 +23,11 @@ import { Footer } from '@/components/layout/Footer'
 import AuthMessage from '@/components/auth/AuthMessage'
 import { getCompany } from '@/lib/company'
 import { CompanyProvider } from '@/contexts/CompanyContext'
+import {
+  DEFAULT_OG_IMAGE_ALT,
+  buildSocialMetadata,
+  resolveMetadataOrigin,
+} from '@/lib/social-metadata'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,7 +61,23 @@ function tryParseJSON(value: string) {
   }
 }
 
-async function generateMetadata(): Promise<Metadata> {
+const SITE_ICONS: Metadata['icons'] = {
+  icon: [
+    { url: '/favicon.ico' },
+    { url: '/favicon-16.png', sizes: '16x16', type: 'image/png' },
+    { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
+    { url: '/favicon-48.png', sizes: '48x48', type: 'image/png' },
+    { url: '/favicon-64.png', sizes: '64x64', type: 'image/png' },
+    { url: '/favicon-192.png', sizes: '192x192', type: 'image/png' },
+    { url: '/favicon.png', sizes: '512x512', type: 'image/png' },
+  ],
+  shortcut: '/favicon.ico',
+  apple: '/apple-touch-icon.png',
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const origin = await resolveMetadataOrigin()
+
   try {
     const settings = (await serverNewsApi.siteSettings.list()) as any
     const settingsArray = Array.isArray(settings) ? settings : settings?.results || []
@@ -73,51 +94,35 @@ async function generateMetadata(): Promise<Metadata> {
     const tagline = settingsMap.site_tagline || 'Local news'
     const description =
       settingsMap.site_description || 'Stay informed with local news and community updates'
+    const title = `${siteName} | ${tagline}`
 
     return {
-      title: `${siteName} | ${tagline}`,
+      title,
       description,
-      icons: {
-        icon: [
-          { url: '/favicon.ico' },
-          { url: '/favicon-16.png', sizes: '16x16', type: 'image/png' },
-          { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
-          { url: '/favicon-48.png', sizes: '48x48', type: 'image/png' },
-          { url: '/favicon-64.png', sizes: '64x64', type: 'image/png' },
-          { url: '/favicon-192.png', sizes: '192x192', type: 'image/png' },
-          { url: '/favicon.png', sizes: '512x512', type: 'image/png' },
-        ],
-        shortcut: '/favicon.ico',
-        apple: '/apple-touch-icon.png',
-      },
-      openGraph: {
-        title: `${siteName} | ${tagline}`,
+      icons: SITE_ICONS,
+      ...buildSocialMetadata({
+        origin,
+        title,
         description,
-        type: 'website',
-      },
+        imageAlt: DEFAULT_OG_IMAGE_ALT,
+      }),
     }
   } catch {
+    const title = 'News | Local'
+    const description = 'Stay informed with local news and community updates'
     return {
-      title: 'News | Local',
-      description: 'Stay informed with local news and community updates',
-      icons: {
-        icon: [
-          { url: '/favicon.ico' },
-          { url: '/favicon-16.png', sizes: '16x16', type: 'image/png' },
-          { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
-          { url: '/favicon-48.png', sizes: '48x48', type: 'image/png' },
-          { url: '/favicon-64.png', sizes: '64x64', type: 'image/png' },
-          { url: '/favicon-192.png', sizes: '192x192', type: 'image/png' },
-          { url: '/favicon.png', sizes: '512x512', type: 'image/png' },
-        ],
-        shortcut: '/favicon.ico',
-        apple: '/apple-touch-icon.png',
-      },
+      title,
+      description,
+      icons: SITE_ICONS,
+      ...buildSocialMetadata({
+        origin,
+        title,
+        description,
+        imageAlt: DEFAULT_OG_IMAGE_ALT,
+      }),
     }
   }
 }
-
-export const metadata = await generateMetadata()
 
 function readInitialTheme(cookieVal: string | undefined, map: SiteSettingsMap): Theme {
   if (isTheme(cookieVal)) return cookieVal

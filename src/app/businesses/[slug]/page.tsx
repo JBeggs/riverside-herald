@@ -10,6 +10,14 @@ import { getBusinessImageUrl as getBusinessImageUrlUtil, getAbsoluteImageUrl, ge
 import { mapCoverImageForCard, resolveBusinessLogo, resolveProductCardImage, getEcommerceCompanySlug } from '@/lib/business-media'
 import { buildListingStorefrontProductUrl } from '@/lib/product-urls'
 import { loadSiteSettingsMap, siteLabelFromMap } from '@/lib/site-settings'
+import {
+  DEFAULT_OG_IMAGE_ALT,
+  DEFAULT_OG_IMAGE_PATH,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  absoluteSiteUrl,
+  resolveMetadataOrigin,
+} from '@/lib/social-metadata'
 import { formatBusinessHours } from '@/lib/business-hours'
 
 function formatPhone(phone?: string): string {
@@ -151,7 +159,11 @@ async function getBusiness(slug: string) {
 
 export async function generateMetadata({ params }: BusinessPageProps): Promise<Metadata> {
   const { slug } = await params
-  const [business, settingsMap] = await Promise.all([getBusiness(slug), loadSiteSettingsMap()])
+  const [business, settingsMap, origin] = await Promise.all([
+    getBusiness(slug),
+    loadSiteSettingsMap(),
+    resolveMetadataOrigin(),
+  ])
   const siteLabel = siteLabelFromMap(settingsMap, 'site_name', 'News')
 
   if (!business) {
@@ -160,15 +172,36 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
     }
   }
 
+  const coverUrl = business.cover_image?.file_url
+    ? getMediaCardUrl(business.cover_image) || business.cover_image.file_url
+    : ''
+  const imageUrl = coverUrl
+    ? absoluteSiteUrl(origin, coverUrl)
+    : absoluteSiteUrl(origin, DEFAULT_OG_IMAGE_PATH)
+  const imageAlt = coverUrl ? `${business.name} cover` : DEFAULT_OG_IMAGE_ALT
+  const description = (business as any).seo_description || business.description || ''
+
   return {
     title: (business as any).seo_title || `${business.name} | ${siteLabel}`,
-    description: (business as any).seo_description || business.description || '',
+    description,
     openGraph: {
       title: business.name,
       description: business.description || '',
-      images: business.cover_image?.file_url
-        ? [getMediaCardUrl(business.cover_image) || business.cover_image.file_url]
-        : [],
+      images: [
+        {
+          url: imageUrl,
+          alt: imageAlt,
+          ...(coverUrl
+            ? {}
+            : { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, type: 'image/jpeg' }),
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: business.name,
+      description: business.description || '',
+      images: [imageUrl],
     },
   }
 }
