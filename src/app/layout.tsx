@@ -105,7 +105,6 @@ export async function generateMetadata(): Promise<Metadata> {
         title,
         description,
         imageAlt: DEFAULT_OG_IMAGE_ALT,
-        url: origin,
       }),
     }
   } catch {
@@ -120,7 +119,6 @@ export async function generateMetadata(): Promise<Metadata> {
         title,
         description,
         imageAlt: DEFAULT_OG_IMAGE_ALT,
-        url: origin,
       }),
     }
   }
