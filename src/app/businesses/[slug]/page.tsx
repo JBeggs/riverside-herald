@@ -7,6 +7,7 @@ import ProductGallery from '@/components/businesses/ProductGallery'
 import { DEFAULT_CURRENCY } from '@/lib/format-price'
 import BusinessHeroCover from '@/components/businesses/BusinessHeroCover'
 import { getBusinessImageUrl as getBusinessImageUrlUtil, getAbsoluteImageUrl, getMediaCardUrl, ARTICLE_IMAGE_PLACEHOLDER } from '@/lib/image-utils'
+import { absoluteProxyMediaUrl } from '@/lib/media-proxy'
 import { mapCoverImageForCard, resolveBusinessLogo, resolveProductCardImage, getEcommerceCompanySlug } from '@/lib/business-media'
 import { buildListingStorefrontProductUrl } from '@/lib/product-urls'
 import { loadSiteSettingsMap, siteLabelFromMap } from '@/lib/site-settings'
@@ -172,14 +173,27 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
     }
   }
 
-  const coverUrl = business.cover_image?.file_url
+  const coverCardUrl = business.cover_image?.file_url
     ? getMediaCardUrl(business.cover_image) || business.cover_image.file_url
     : ''
-  const imageUrl = coverUrl
-    ? absoluteSiteUrl(origin, coverUrl)
+  const imageUrl = coverCardUrl
+    ? absoluteProxyMediaUrl(coverCardUrl, origin)
     : absoluteSiteUrl(origin, DEFAULT_OG_IMAGE_PATH)
-  const imageAlt = coverUrl ? `${business.name} cover` : DEFAULT_OG_IMAGE_ALT
+  const imageAlt = coverCardUrl ? `${business.name} cover` : DEFAULT_OG_IMAGE_ALT
   const description = (business as any).seo_description || business.description || ''
+  const coverMedia = business.cover_image as
+    | {
+        thumbnail_width?: number | null
+        thumbnail_height?: number | null
+        width?: number | null
+        height?: number | null
+        mime_type?: string | null
+      }
+    | null
+    | undefined
+  const imageWidth = coverMedia?.thumbnail_width || coverMedia?.width || OG_IMAGE_WIDTH
+  const imageHeight = coverMedia?.thumbnail_height || coverMedia?.height || OG_IMAGE_HEIGHT
+  const imageType = (coverMedia?.mime_type || 'image/jpeg').split(';')[0]
 
   return {
     title: (business as any).seo_title || `${business.name} | ${siteLabel}`,
@@ -191,9 +205,10 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
         {
           url: imageUrl,
           alt: imageAlt,
-          ...(coverUrl
-            ? {}
-            : { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, type: 'image/jpeg' }),
+          width: imageWidth,
+          height: imageHeight,
+          type: imageType,
+          ...(imageUrl.startsWith('https://') ? { secureUrl: imageUrl } : {}),
         },
       ],
     },

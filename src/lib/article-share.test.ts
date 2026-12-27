@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildArticleOpenGraphImages,
   buildArticleShareImageUrl,
   buildArticleWhatsAppMessage,
 } from '@/lib/article-share'
+import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from '@/lib/social-metadata'
 
 describe('buildArticleWhatsAppMessage', () => {
   it('includes title, excerpt, url, and site name', () => {
@@ -45,5 +47,52 @@ describe('buildArticleShareImageUrl', () => {
       'https://riverside.example',
     )
     expect(url).toContain('https://riverside.example/api/media?src=')
+  })
+})
+
+describe('buildArticleOpenGraphImages', () => {
+  it('includes width, height, type, and secureUrl for proxied thumbnails', () => {
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://riverside.example'
+    const images = buildArticleOpenGraphImages(
+      {
+        title: 'Test headline',
+        featured_media: {
+          thumbnail_url: '/media/news/hero-thumb.jpg',
+          file_url: '/media/news/hero.jpg',
+          thumbnail_width: 480,
+          thumbnail_height: 320,
+          mime_type: 'image/jpeg',
+        },
+      },
+      'https://riverside.example',
+      'Test headline',
+    )
+    expect(images).toHaveLength(1)
+    expect(images[0]).toMatchObject({
+      width: 480,
+      height: 320,
+      type: 'image/jpeg',
+      alt: 'Test headline',
+      secureUrl: expect.stringContaining('https://riverside.example/api/media?src='),
+    })
+  })
+
+  it('falls back to default OG dimensions when media metadata is missing', () => {
+    const images = buildArticleOpenGraphImages(
+      {
+        title: 'Placeholder story',
+        featured_media: {
+          thumbnail_url: '/media/news/hero-thumb.jpg',
+          file_url: '/media/news/hero.jpg',
+        },
+      },
+      'https://riverside.example',
+      'Placeholder story',
+    )
+    expect(images[0]).toMatchObject({
+      width: OG_IMAGE_WIDTH,
+      height: OG_IMAGE_HEIGHT,
+      type: 'image/jpeg',
+    })
   })
 })

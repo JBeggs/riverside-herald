@@ -17,6 +17,7 @@ import {
   getArticleImageUrl,
 } from '@/lib/image-utils'
 import { buildArticleShareImageUrl } from '@/lib/article-share'
+import { buildArticlePageMetadata } from '@/lib/article-og-metadata'
 import { getRequestSiteOrigin } from '@/lib/media-proxy'
 import {
   parseSiteSettingsRows,
@@ -109,79 +110,9 @@ async function getArticleData(slug: string) {
   }
 }
 
-async function getArticleDataBuildTime(slug: string) {
-  try {
-    const article = await serverNewsApi.articles.getBySlug(slug)
-    
-    if (!article || article.status !== 'published') {
-      return null
-    }
-    
-    return {
-      title: article.title,
-      subtitle: article.subtitle,
-      excerpt: article.excerpt,
-      seo_title: article.seo_title,
-      seo_description: article.seo_description,
-      featured_media: article.featured_media,
-      social_image: article.social_image,
-      published_at: article.published_at,
-      author: {
-        full_name: article.author_name
-      },
-      category: article.category ? {
-        name: article.category.name
-      } : null,
-    }
-  } catch {
-    return null
-  }
-}
-
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const { slug } = await params
-  const [article, pageSettings, requestSiteOrigin] = await Promise.all([
-    getArticleDataBuildTime(slug),
-    getArticlePageSettings(),
-    getRequestSiteOrigin(),
-  ])
-
-  if (!article) {
-    return {
-      title: 'Article Not Found',
-    }
-  }
-
-  const displayTitle = (article.seo_title || article.title || '').trim()
-  const ogDescription = (
-    article.seo_description ||
-    article.excerpt ||
-    ''
-  ).trim()
-  const metadataSiteOrigin = (requestSiteOrigin || pageSettings.siteOrigin || '').replace(/\/$/, '')
-  const canonical = metadataSiteOrigin ? `${metadataSiteOrigin}/articles/${slug}` : undefined
-  const ogImage = buildArticleShareImageUrl(article, metadataSiteOrigin)
-
-  return {
-    title: displayTitle || article.title,
-    description: ogDescription,
-    ...(canonical ? { alternates: { canonical } } : {}),
-    openGraph: {
-      title: displayTitle || article.title,
-      description: ogDescription,
-      type: 'article',
-      ...(canonical ? { url: canonical } : {}),
-      images: [{ url: ogImage, alt: displayTitle || article.title }],
-      publishedTime: article.published_at,
-      authors: [article.author?.full_name || 'Staff Writer'],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: displayTitle || article.title,
-      description: ogDescription,
-      images: [ogImage],
-    },
-  }
+  return buildArticlePageMetadata(slug)
 }
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
