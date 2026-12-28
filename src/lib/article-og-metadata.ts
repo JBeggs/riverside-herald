@@ -1,9 +1,41 @@
 import { unstable_cache } from 'next/cache'
 import type { Metadata } from 'next'
-import { serverApi } from '@/lib/api-server'
 import { getRequestSiteOrigin } from '@/lib/media-proxy'
 import { buildArticleOpenGraphImages } from '@/lib/article-share'
 import { parseSiteSettingsRows, stringFromMap } from '@/lib/site-settings'
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'
+const DEFAULT_COMPANY_SLUG = process.env.NEXT_PUBLIC_COMPANY_SLUG || 'riverside-herald'
+
+/**
+ * Cookie-free public GET for cached metadata. Must not import next/headers:
+ * unstable_cache() forbids cookies(), headers(), and other dynamic request APIs.
+ */
+async function publicApiGet<T>(endpoint: string, params?: Record<string, string>): Promise<T> {
+  const base = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  const url = new URL(`${base}${path}`)
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value) url.searchParams.set(key, value)
+    }
+  }
+
+  const response = await fetch(url.toString(), {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Company-Slug': DEFAULT_COMPANY_SLUG,
+    },
+    cache: 'no-store',
+  })
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+  }
+
+  return (await response.json()) as T
+}
 
 type ArticleOgRecord = {
   title: string
@@ -33,11 +65,7 @@ type ArticleOgRecord = {
 }
 
 async function loadPublishedArticleForOg(slug: string): Promise<ArticleOgRecord | null> {
-  const results = await serverApi.get<{ results?: unknown[] } | unknown[]>('/news/articles/', {
-    slug,
-    skipTenant: true,
-    skipAuth: true,
-  })
+  const results = await publicApiGet<{ results?: unknown[] } | unknown[]>('/news/articles/', { slug })
   const articles = Array.isArray(results) ? results : (results?.results || [])
   const article = articles[0] as { status?: string; author_name?: string } & ArticleOgRecord | undefined
   if (!article || article.status !== 'published') return null
@@ -64,8 +92,7 @@ export function getCachedPublishedArticleForOg(slug: string): Promise<ArticleOgR
 
 async function loadSiteCanonicalOrigin(): Promise<string> {
   try {
-    const { serverNewsApi } = await import('@/lib/api-server')
-    const raw = await serverNewsApi.siteSettings.list({ skipTenant: true } as Record<string, unknown>)
+    const raw = await publicApiGet<unknown>('/news/site-settings/')
     const map = parseSiteSettingsRows(raw)
     return stringFromMap(map, 'site_canonical_url').replace(/\/$/, '')
   } catch {
