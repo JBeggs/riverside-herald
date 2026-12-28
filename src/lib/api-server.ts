@@ -34,13 +34,18 @@ class ServerApiClient {
       }
     }
 
-    // Read cookies for auth token and company ID
-    const { cookies } = await import('next/headers')
-    const cookieStore = await cookies()
-    
+    // cookies() is a dynamic request API and cannot run inside unstable_cache().
+    // Public OG/metadata fetches set skipAuth + skipTenant, so they must not read cookies.
+    const needsRequestCookies = !skipTenant || !skipAuth
+    let cookieStore: { get: (name: string) => { value: string } | undefined } | null = null
+    if (needsRequestCookies) {
+      const { cookies } = await import('next/headers')
+      cookieStore = await cookies()
+    }
+
     // Add company ID from cookie or env, unless skipTenant is true
     if (!skipTenant) {
-      const companyId = cookieStore.get('company_id')?.value || process.env.NEXT_PUBLIC_DEFAULT_COMPANY_ID
+      const companyId = cookieStore?.get('company_id')?.value || process.env.NEXT_PUBLIC_DEFAULT_COMPANY_ID
       if (companyId) {
         headers['X-Company-Id'] = companyId
       }
@@ -54,7 +59,7 @@ class ServerApiClient {
     
     // Add auth token from cookie if available (skip for public endpoints - invalid token causes 401)
     if (!skipAuth) {
-      const authToken = cookieStore.get('auth_token')?.value
+      const authToken = cookieStore?.get('auth_token')?.value
       if (authToken && !headers['Authorization']) {
         headers['Authorization'] = `Bearer ${authToken}`
       }
