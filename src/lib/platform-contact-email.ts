@@ -1,4 +1,4 @@
-export const PLATFORM_CONTACT_EMAIL = 'admin@3pillars.co.za'
+export const PLATFORM_CONTACT_EMAIL = 'django.python.pro@gmail.com'
 export const CUSTOM_CONTACT_EMAIL_SETTING = 'custom_contact_email_enabled'
 
 export function isCustomContactEmailEnabled(map: Record<string, unknown>): boolean {
@@ -6,7 +6,13 @@ export function isCustomContactEmailEnabled(map: Record<string, unknown>): boole
 }
 
 export function resolvePublicContactEmail(dbEmail: string, map: Record<string, unknown>): string {
-  return isCustomContactEmailEnabled(map)
-    ? (dbEmail.trim() || PLATFORM_CONTACT_EMAIL)
-    : PLATFORM_CONTACT_EMAIL
+  const trimmed = dbEmail.trim()
+  if (isCustomContactEmailEnabled(map)) {
+    return trimmed || PLATFORM_CONTACT_EMAIL
+  }
+  // Match footer: use site settings contact_email when configured.
+  if (trimmed) {
+    return trimmed
+  }
+  return PLATFORM_CONTACT_EMAIL
 }
