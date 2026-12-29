@@ -1,6 +1,11 @@
 import StaticInfoPage from '@/components/site/StaticInfoPage'
+import { getCompany } from '@/lib/company'
+import { PLATFORM_CONTACT_EMAIL } from '@/lib/platform-contact-email'
 
-export default function SubmitStoryPage() {
+export default async function SubmitStoryPage() {
+  const company = await getCompany()
+  const contactEmail = company.contact.email.trim() || PLATFORM_CONTACT_EMAIL
+
   return (
     <StaticInfoPage
       title="Submit a Story"
@@ -8,7 +13,7 @@ export default function SubmitStoryPage() {
     >
       <p>
         Send your story idea, location, and any supporting links or media to{' '}
-        <a href="mailto:admin@riversideherald.co.za">admin@riversideherald.co.za</a>.
+        <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
       </p>
       <p>
         Please include contact details so the team can follow up if clarification is needed.
