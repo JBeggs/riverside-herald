@@ -109,10 +109,14 @@ class ServerApiClient {
       })
     }
 
+    const isPublicCachedRead =
+      requestOptions.skipAuth === true && requestOptions.skipTenant === true
     const response = await fetch(url, {
       ...options,
       headers,
-      cache: 'no-store', // Always fetch fresh data in server components
+      ...(isPublicCachedRead
+        ? { next: { revalidate: 120 } }
+        : { cache: 'no-store' as const }),
     })
 
     if (!response.ok) {
