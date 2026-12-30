@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { getPublicSiteUrl } from '@/lib/public-site-url'
-import { getRequestSiteOrigin } from '@/lib/media-proxy'
 
 export const DEFAULT_SITE_ORIGIN = 'https://riverside-herald.vercel.app'
 export const OG_IMAGE_WIDTH = 1200
@@ -56,28 +55,12 @@ export function buildSocialMetadata(options: {
   }
 }
 
-/** Resolve the public https origin used in crawler-visible Open Graph URLs. */
-export async function resolveMetadataOrigin(): Promise<string> {
-  const requestOrigin = await getRequestSiteOrigin()
-  if (requestOrigin) return requestOrigin.replace(/\/$/, '')
-
-  try {
-    const { headers } = await import('next/headers')
-    const h = await headers()
-    const host = (h.get('x-forwarded-host') || h.get('host') || '')
-      .split(',')[0]
-      ?.trim()
-    if (host) {
-      const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1')
-      return `${isLocal ? 'http' : 'https'}://${host}`
-    }
-  } catch {
-    // Static or edge contexts where headers are unavailable.
-  }
-
+/** Resolve the public https origin for Open Graph URLs without request headers (ISR-safe). */
+export function resolveMetadataOrigin(): string {
   const fromEnv = getPublicSiteUrl()
   if (fromEnv) {
-    return /^https?:\/\//i.test(fromEnv) ? fromEnv : `https://${fromEnv}`
+    const normalised = /^https?:\/\//i.test(fromEnv) ? fromEnv : `https://${fromEnv}`
+    return normalised.replace(/\/$/, '')
   }
 
   return DEFAULT_SITE_ORIGIN

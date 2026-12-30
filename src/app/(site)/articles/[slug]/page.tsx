@@ -18,13 +18,16 @@ import {
 } from '@/lib/image-utils'
 import { buildArticleShareImageUrl } from '@/lib/article-share'
 import { buildArticlePageMetadata } from '@/lib/article-og-metadata'
-import { getRequestSiteOrigin } from '@/lib/media-proxy'
-import {
-  parseSiteSettingsRows,
-  stringFromMap,
-} from '@/lib/site-settings'
+import { resolveMetadataOrigin } from '@/lib/social-metadata'
+import { loadSiteSettingsMap, stringFromMap } from '@/lib/site-settings'
 
-export const dynamic = 'force-dynamic'
+/**
+ * On-demand ISR: edge-cache public HTML (incl. Open Graph in <head>) for link-preview crawlers.
+ * `force-static` avoids opt-in dynamic rendering while `revalidate` keeps content fresh after edits.
+ */
+export const revalidate = 120
+export const dynamic = 'force-static'
+export const dynamicParams = true
 
 interface ArticlePageProps {
   params: Promise<{
@@ -34,15 +37,19 @@ interface ArticlePageProps {
 
 async function getArticlePageSettings() {
   try {
-    const raw = await serverNewsApi.siteSettings.list({ skipTenant: true } as Record<string, unknown>)
-    const map = parseSiteSettingsRows(raw)
+    const map = await loadSiteSettingsMap()
+    const canonical = stringFromMap(map, 'site_canonical_url').replace(/\/$/, '')
     return {
-      siteOrigin: stringFromMap(map, 'site_canonical_url'),
+      siteOrigin: canonical || resolveMetadataOrigin(),
       siteName: stringFromMap(map, 'site_name') || 'Riverside Herald',
       defaultLocale: stringFromMap(map, 'default_locale') || 'en-ZA',
     }
   } catch {
-    return { siteOrigin: '', siteName: 'Riverside Herald', defaultLocale: 'en-ZA' }
+    return {
+      siteOrigin: resolveMetadataOrigin(),
+      siteName: 'Riverside Herald',
+      defaultLocale: 'en-ZA',
+    }
   }
 }
 
@@ -117,10 +124,9 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params
-  const [article, pageSettings, requestSiteOrigin] = await Promise.all([
+  const [article, pageSettings] = await Promise.all([
     getArticleData(slug),
     getArticlePageSettings(),
-    getRequestSiteOrigin(),
   ])
 
   if (!article) {
@@ -129,7 +135,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const readingTime = article.read_time_minutes || calculateReadingTime(article.content || '')
   const heroSrc = getArticleImageUrl(article)
-  const resolvedSiteOrigin = requestSiteOrigin || pageSettings.siteOrigin
+  const resolvedSiteOrigin = pageSettings.siteOrigin
   const shareImageUrl = buildArticleShareImageUrl(article, resolvedSiteOrigin)
   const publishedDateSource =
     article.published_at ||

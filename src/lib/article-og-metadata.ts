@@ -1,6 +1,5 @@
 import { unstable_cache } from 'next/cache'
 import type { Metadata } from 'next'
-import { getRequestSiteOrigin } from '@/lib/media-proxy'
 import { buildArticleOpenGraphImages } from '@/lib/article-share'
 import { parseSiteSettingsRows, stringFromMap } from '@/lib/site-settings'
 
@@ -27,7 +26,7 @@ async function publicApiGet<T>(endpoint: string, params?: Record<string, string>
       'Content-Type': 'application/json',
       'X-Company-Slug': DEFAULT_COMPANY_SLUG,
     },
-    cache: 'no-store',
+    next: { revalidate: 120 },
   })
 
   if (!response.ok) {
@@ -107,18 +106,14 @@ const getCachedSiteCanonicalOrigin = unstable_cache(
 )
 
 export async function buildArticlePageMetadata(slug: string): Promise<Metadata> {
-  const [article, requestSiteOrigin] = await Promise.all([
-    getCachedPublishedArticleForOg(slug),
-    getRequestSiteOrigin(),
-  ])
+  const article = await getCachedPublishedArticleForOg(slug)
 
   if (!article) {
     return { title: 'Article Not Found' }
   }
 
   const resolvedOrigin = (
-    requestSiteOrigin?.replace(/\/$/, '') ||
-    (await getCachedSiteCanonicalOrigin())
+    (await getCachedSiteCanonicalOrigin()) || ''
   ).replace(/\/$/, '')
 
   const displayTitle = (article.seo_title || article.title || '').trim()

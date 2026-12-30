@@ -1,15 +1,13 @@
-import { serverNewsApi } from '@/lib/api-server'
 import Link from 'next/link'
 import { MobileNav } from './MobileNav'
 import { SiteLogo } from './SiteLogo'
 import ClientHeader from './ClientHeader'
 import ThemeSwitcher from '@/components/theme/ThemeSwitcher'
-import { parseSiteSettingsRows, stringFromMap } from '@/lib/site-settings'
+import { loadSiteSettingsMap, stringFromMap } from '@/lib/site-settings'
 
 async function getHeaderData() {
   try {
-    const settingsData: unknown = await serverNewsApi.siteSettings.list()
-    const settingsMap = parseSiteSettingsRows(settingsData)
+    const settingsMap = await loadSiteSettingsMap()
 
     const siteName = stringFromMap(settingsMap, 'site_name') || 'News'
     const tagline = stringFromMap(settingsMap, 'site_tagline') || ''

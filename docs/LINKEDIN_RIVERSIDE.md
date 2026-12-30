@@ -50,4 +50,4 @@ See also: [LINKEDIN_SETUP.md](../../django-crm/docs/linkedin/LINKEDIN_SETUP.md) 
 
 - Prefer a **Featured image** backed by **`featured_media`** (upload or library) so Django returns `file_url` for OG tags.
 - If you use Django’s **`social_image`** on the article, the site now prefers that image for **`og:image`** over `featured_media` when both exist.
-- The article route is **`force-dynamic`** so metadata is not served from a stale static cache after edits.
+- Public article pages use **ISR (`revalidate: 120`)** so Open Graph metadata is edge-cached for link previews; edits appear within about two minutes.

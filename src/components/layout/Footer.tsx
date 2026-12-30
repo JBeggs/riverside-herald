@@ -1,7 +1,6 @@
-import { serverNewsApi } from '@/lib/api-server'
 import FooterClient from './FooterClient'
 import {
-  parseSiteSettingsRows,
+  loadSiteSettingsMap,
   stringFromMap,
   parseSocialLinksJson,
   parseServicesLinksJson,
@@ -23,8 +22,7 @@ const DEFAULT_SERVICES = [
 
 async function getFooterData() {
   try {
-    const settingsData: unknown = await serverNewsApi.siteSettings.list()
-    const settingsMap = parseSiteSettingsRows(settingsData)
+    const settingsMap = await loadSiteSettingsMap()
 
     const siteName = stringFromMap(settingsMap, 'site_name') || 'News'
     const description =

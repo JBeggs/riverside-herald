@@ -1,26 +1,18 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter, Playfair_Display } from 'next/font/google'
-import { Suspense } from 'react'
-import { cookies, headers } from 'next/headers'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import './globals.css'
 import '../styles/pages.css'
-import { serverNewsApi } from '@/lib/api-server'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { ToastProvider } from '@/contexts/ToastContext'
 import { ConfirmDialogProvider } from '@/contexts/ConfirmDialogContext'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import {
   THEME_BOOTSTRAP_SCRIPT,
-  THEME_COOKIE_KEY,
   DEFAULT_THEME,
-  isTheme,
   type Theme,
 } from '@/contexts/theme-config'
-import { parseSiteSettingsRows, defaultThemeFromMap, type SiteSettingsMap } from '@/lib/site-settings'
-import { Header } from '@/components/layout/Header'
-import { Footer } from '@/components/layout/Footer'
-import AuthMessage from '@/components/auth/AuthMessage'
+import { defaultThemeFromMap, type SiteSettingsMap } from '@/lib/site-settings'
 import { getCompany } from '@/lib/company'
 import { CompanyProvider } from '@/contexts/CompanyContext'
 import {
@@ -28,8 +20,7 @@ import {
   buildSocialMetadata,
   resolveMetadataOrigin,
 } from '@/lib/social-metadata'
-
-export const dynamic = 'force-dynamic'
+import { loadSiteSettingsMap } from '@/lib/site-settings'
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -53,14 +44,6 @@ const playfair = Playfair_Display({
   display: 'swap',
 })
 
-function tryParseJSON(value: string) {
-  try {
-    return JSON.parse(value)
-  } catch {
-    return value
-  }
-}
-
 const SITE_ICONS: Metadata['icons'] = {
   icon: [
     { url: '/favicon.ico' },
@@ -76,56 +59,30 @@ const SITE_ICONS: Metadata['icons'] = {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const origin = await resolveMetadataOrigin()
+  const origin = resolveMetadataOrigin()
+  const map = await loadSiteSettingsMap()
 
-  try {
-    const settings = (await serverNewsApi.siteSettings.list()) as any
-    const settingsArray = Array.isArray(settings) ? settings : settings?.results || []
+  const siteName = (typeof map.site_name === 'string' && map.site_name) || 'News'
+  const tagline = (typeof map.site_tagline === 'string' && map.site_tagline) || 'Local news'
+  const description =
+    (typeof map.site_description === 'string' && map.site_description) ||
+    'Stay informed with local news and community updates'
+  const title = `${siteName} | ${tagline}`
 
-    const settingsMap = settingsArray.reduce((acc: Record<string, any>, setting: any) => {
-      const v =
-        setting.type === 'json' && typeof setting.value === 'string'
-          ? tryParseJSON(setting.value)
-          : setting.value
-      return { ...acc, [setting.key]: v }
-    }, {})
-
-    const siteName = settingsMap.site_name || 'News'
-    const tagline = settingsMap.site_tagline || 'Local news'
-    const description =
-      settingsMap.site_description || 'Stay informed with local news and community updates'
-    const title = `${siteName} | ${tagline}`
-
-    return {
+  return {
+    title,
+    description,
+    icons: SITE_ICONS,
+    ...buildSocialMetadata({
+      origin,
       title,
       description,
-      icons: SITE_ICONS,
-      ...buildSocialMetadata({
-        origin,
-        title,
-        description,
-        imageAlt: DEFAULT_OG_IMAGE_ALT,
-      }),
-    }
-  } catch {
-    const title = 'News | Local'
-    const description = 'Stay informed with local news and community updates'
-    return {
-      title,
-      description,
-      icons: SITE_ICONS,
-      ...buildSocialMetadata({
-        origin,
-        title,
-        description,
-        imageAlt: DEFAULT_OG_IMAGE_ALT,
-      }),
-    }
+      imageAlt: DEFAULT_OG_IMAGE_ALT,
+    }),
   }
 }
 
-function readInitialTheme(cookieVal: string | undefined, map: SiteSettingsMap): Theme {
-  if (isTheme(cookieVal)) return cookieVal
+function readInitialThemeFromSettings(map: SiteSettingsMap): Theme {
   const fromSettings = defaultThemeFromMap(map)
   if (fromSettings) return fromSettings
   return DEFAULT_THEME
@@ -136,20 +93,8 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [cookieStore, headersList] = await Promise.all([cookies(), headers()])
-  const themeCookie = cookieStore.get(THEME_COOKIE_KEY)?.value
-  const pathname = headersList.get('x-pathname') || ''
-  const isPrintLabelPage = pathname.includes('/print-label')
-
-  let settingsMap: SiteSettingsMap = {}
-  try {
-    const raw = await serverNewsApi.siteSettings.list()
-    settingsMap = parseSiteSettingsRows(raw)
-  } catch {
-    /* ignore */
-  }
-
-  const initialTheme = readInitialTheme(themeCookie, settingsMap)
+  const settingsMap = await loadSiteSettingsMap()
+  const initialTheme = readInitialThemeFromSettings(settingsMap)
   const fontClassNames = `${inter.variable} ${playfair.variable}`
   const company = await getCompany()
 
@@ -171,22 +116,7 @@ export default async function RootLayout({
           <CompanyProvider company={company}>
             <ToastProvider>
               <ConfirmDialogProvider>
-                <AuthProvider>
-                  {isPrintLabelPage ? (
-                    children
-                  ) : (
-                    <div className="min-h-screen flex flex-col">
-                      <Header />
-                      <main className="flex min-h-0 flex-1 flex-col">{children}</main>
-                      <Footer />
-                    </div>
-                  )}
-                  {!isPrintLabelPage ? (
-                    <Suspense fallback={null}>
-                      <AuthMessage />
-                    </Suspense>
-                  ) : null}
-                </AuthProvider>
+                <AuthProvider>{children}</AuthProvider>
               </ConfirmDialogProvider>
             </ToastProvider>
           </CompanyProvider>

@@ -22,14 +22,16 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith(path)
   )
 
-  const authToken = request.cookies.get('auth_token')?.value ||
-    request.headers.get('authorization')?.replace('Bearer ', '')
-
   // Redirect to login when accessing protected route without auth (no blank UI)
-  if (isProtectedPath && !authToken) {
-    const loginUrl = new URL('/login', request.url)
-    loginUrl.searchParams.set('next', pathname)
-    return NextResponse.redirect(loginUrl)
+  if (isProtectedPath) {
+    const authToken =
+      request.cookies.get('auth_token')?.value ||
+      request.headers.get('authorization')?.replace('Bearer ', '')
+    if (!authToken) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('next', pathname)
+      return NextResponse.redirect(loginUrl)
+    }
   }
 
   const requestHeaders = new Headers(request.headers)
