@@ -112,6 +112,34 @@ describe('cached article OG metadata', () => {
     })
     expect(cookiesMock).not.toHaveBeenCalled()
   })
+
+  it('falls back to NEXT_PUBLIC_SITE_URL when site_canonical_url is unset', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/news/articles/')) {
+          return jsonResponse({ results: [publishedArticle] })
+        }
+        if (url.includes('/news/site-settings/')) {
+          return jsonResponse([])
+        }
+        return jsonResponse({ error: `unexpected ${url}` }, 404)
+      }),
+    )
+    const { buildArticlePageMetadata } = await import('@/lib/article-og-metadata')
+    const metadata = await buildArticlePageMetadata(ARTICLE_SLUG)
+
+    expect(metadata.alternates).toMatchObject({
+      canonical: `https://riverside-herald.vercel.app/articles/${ARTICLE_SLUG}`,
+    })
+    const images =
+      metadata.openGraph && 'images' in metadata.openGraph ? metadata.openGraph.images : undefined
+    const image = Array.isArray(images) ? images[0] : images
+    expect(String((image as { url?: string } | undefined)?.url || '')).toContain(
+      'https://riverside-herald.vercel.app/api/media',
+    )
+  })
 })
 
 describe('serverApi public fetches', () => {

@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache'
 import type { Metadata } from 'next'
 import { buildArticleOpenGraphImages } from '@/lib/article-share'
+import { resolveMetadataOrigin } from '@/lib/social-metadata'
 import { parseSiteSettingsRows, stringFromMap } from '@/lib/site-settings'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'
@@ -113,7 +114,7 @@ export async function buildArticlePageMetadata(slug: string): Promise<Metadata> 
   }
 
   const resolvedOrigin = (
-    (await getCachedSiteCanonicalOrigin()) || ''
+    (await getCachedSiteCanonicalOrigin()) || resolveMetadataOrigin()
   ).replace(/\/$/, '')
 
   const displayTitle = (article.seo_title || article.title || '').trim()
