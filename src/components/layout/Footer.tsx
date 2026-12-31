@@ -18,6 +18,7 @@ const DEFAULT_SERVICES = [
   { label: 'Newsletter', href: '/newsletter' },
   { label: 'Submit a Story', href: '/submit-story' },
   { label: 'Careers', href: '/careers' },
+  { label: 'Investors', href: '/investors' },
 ]
 
 async function getFooterData() {
