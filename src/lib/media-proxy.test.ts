@@ -3,9 +3,12 @@ import {
   absoluteProxyMediaUrl,
   getBackendMediaHostname,
   getBackendOrigin,
+  getMediaTenantPrefix,
   parseAllowedMediaPath,
   parseAllowedMediaSrc,
   proxyMediaUrl,
+  resolveMediaPathSegments,
+  resolveMediaSrc,
 } from '@/lib/media-proxy'
 
 describe('media proxy paths', () => {
@@ -18,19 +21,28 @@ describe('media proxy paths', () => {
   })
 
   it('rejects open redirects in path segments', () => {
+    expect(resolveMediaPathSegments(['..', 'etc', 'passwd']).kind).toBe('invalid')
+    expect(resolveMediaPathSegments(['riverside-herald', '..', 'secret.jpg']).kind).toBe('invalid')
     expect(parseAllowedMediaPath(['..', 'etc', 'passwd'])).toBeNull()
-    expect(parseAllowedMediaPath(['riverside-herald', '..', 'secret.jpg'])).toBeNull()
   })
 
-  it('accepts valid backend media paths', () => {
-    const url = parseAllowedMediaPath(['riverside-herald', 'articles', 'hero-thumb.jpg'])
-    expect(url?.pathname).toBe('/media/riverside-herald/articles/hero-thumb.jpg')
+  it('accepts valid backend media paths for the tenant prefix', () => {
+    const tenant = getMediaTenantPrefix()
+    const url = parseAllowedMediaPath([tenant, 'articles', 'hero-thumb.jpg'])
+    expect(url?.pathname).toBe(`/media/${tenant}/articles/hero-thumb.jpg`)
     expect(url?.hostname).toBe(getBackendMediaHostname())
   })
 
-  it('still validates query-string src URLs for legacy /api/media', () => {
+  it('returns forbidden for other tenant prefixes without upstream access', () => {
+    expect(resolveMediaPathSegments(['other-tenant', 'secret.jpg']).kind).toBe('forbidden')
+    const src = `${getBackendOrigin()}/media/other-tenant/secret.jpg`
+    expect(resolveMediaSrc(src).kind).toBe('forbidden')
+    expect(parseAllowedMediaPath(['other-tenant', 'secret.jpg'])).toBeNull()
+  })
+
+  it('still validates query-string src URLs for legacy /api/media when tenant matches', () => {
     const src = `${getBackendOrigin()}/media/riverside-herald/articles/legacy.jpg`
     expect(parseAllowedMediaSrc(src)?.pathname).toBe('/media/riverside-herald/articles/legacy.jpg')
-    expect(parseAllowedMediaSrc('https://evil.example/photo.jpg')).toBeNull()
+    expect(resolveMediaSrc('https://evil.example/photo.jpg').kind).toBe('invalid')
   })
 })

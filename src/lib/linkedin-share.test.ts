@@ -6,11 +6,11 @@ describe('resolveLinkedInShareThumbnailUrl', () => {
     process.env.NEXT_PUBLIC_SITE_URL = 'https://riverside.example'
     const url = resolveLinkedInShareThumbnailUrl({
       social_image: {
-        thumbnail_url: '/media/articles/social-thumb.jpg',
-        file_url: '/media/articles/social.jpg',
+        thumbnail_url: '/media/riverside-herald/articles/social-thumb.jpg',
+        file_url: '/media/riverside-herald/articles/social.jpg',
       },
     })
-    expect(url).toBe('https://riverside.example/media/articles/social-thumb.jpg')
+    expect(url).toBe('https://riverside.example/media/riverside-herald/articles/social-thumb.jpg')
   })
 
   it('returns absolute placeholder when no article image exists', () => {

@@ -1,7 +1,9 @@
 import {
+  MEDIA_PROXY_ACCEPT_RANGES,
   mediaProxyUserAgent,
-  parseAllowedMediaPath,
-  parseAllowedMediaSrc,
+  resolveMediaPathSegments,
+  resolveMediaSrc,
+  type MediaPathResolution,
 } from '@/lib/media-proxy'
 
 const UPSTREAM_TIMEOUT_MS = 15_000
@@ -13,14 +15,18 @@ function upstreamFetchHeaders(): HeadersInit {
   }
 }
 
-function proxyResponseHeaders(upstream: Response, cacheControl: string): Headers {
+function proxyResponseHeaders(upstream: Response, cacheControl: string, bodyByteLength?: number): Headers {
   const headers = new Headers()
   const contentType = upstream.headers.get('content-type')?.split(';')[0]?.trim()
   headers.set('Content-Type', contentType || 'image/jpeg')
-  const length = upstream.headers.get('content-length')
-  if (length) headers.set('Content-Length', length)
+  if (bodyByteLength !== undefined) {
+    headers.set('Content-Length', String(bodyByteLength))
+  } else {
+    const length = upstream.headers.get('content-length')
+    if (length) headers.set('Content-Length', length)
+  }
   headers.set('Cache-Control', cacheControl)
-  // Omit Accept-Ranges: WhatsApp's crawler often requests byte ranges and mishandles HTTP 206.
+  headers.set('Accept-Ranges', MEDIA_PROXY_ACCEPT_RANGES)
   return headers
 }
 
@@ -33,15 +39,24 @@ async function fetchUpstreamMedia(upstreamUrl: URL, method: 'GET' | 'HEAD'): Pro
   })
 }
 
-/** Fetch upstream media bytes for API route handlers (streaming). */
+function rejectionResponse(resolution: MediaPathResolution, head: boolean): Response | null {
+  if (resolution.kind === 'invalid') {
+    return new Response(head ? null : 'Bad Request', { status: 400 })
+  }
+  if (resolution.kind === 'forbidden') {
+    return new Response(head ? null : 'Forbidden', { status: 403 })
+  }
+  return null
+}
+
+/** Fetch upstream media bytes for API route handlers (buffered full body, no 206). */
 export async function GET_fromSrcParam(
   src: string | null,
   cacheControl: string,
 ): Promise<Response> {
-  const upstreamUrl = parseAllowedMediaSrc(src)
-  if (!upstreamUrl) {
-    return new Response('Bad Request', { status: 400 })
-  }
+  const resolution = resolveMediaSrc(src)
+  if (resolution.kind !== 'ok') return rejectionResponse(resolution, false)!
+  const { upstreamUrl } = resolution
 
   const upstream = await fetchUpstreamMedia(upstreamUrl, 'GET')
   if (!upstream.ok) {
@@ -51,9 +66,10 @@ export async function GET_fromSrcParam(
     return new Response('Not Found', { status: upstream.status === 404 ? 404 : 502 })
   }
 
-  return new Response(upstream.body, {
+  const body = await upstream.arrayBuffer()
+  return new Response(body, {
     status: 200,
-    headers: proxyResponseHeaders(upstream, cacheControl),
+    headers: proxyResponseHeaders(upstream, cacheControl, body.byteLength),
   })
 }
 
@@ -62,10 +78,9 @@ export async function HEAD_fromSrcParam(
   src: string | null,
   cacheControl: string,
 ): Promise<Response> {
-  const upstreamUrl = parseAllowedMediaSrc(src)
-  if (!upstreamUrl) {
-    return new Response(null, { status: 400 })
-  }
+  const resolution = resolveMediaSrc(src)
+  if (resolution.kind !== 'ok') return rejectionResponse(resolution, true)!
+  const { upstreamUrl } = resolution
 
   let upstream = await fetchUpstreamMedia(upstreamUrl, 'HEAD')
   if (upstream.status === 405 || upstream.status === 501) {
@@ -93,10 +108,9 @@ export async function GET_fromMediaPath(
   pathSegments: string[],
   cacheControl: string,
 ): Promise<Response> {
-  const upstreamUrl = parseAllowedMediaPath(pathSegments)
-  if (!upstreamUrl) {
-    return new Response('Bad Request', { status: 400 })
-  }
+  const resolution = resolveMediaPathSegments(pathSegments)
+  if (resolution.kind !== 'ok') return rejectionResponse(resolution, false)!
+  const { upstreamUrl } = resolution
 
   const upstream = await fetchUpstreamMedia(upstreamUrl, 'GET')
   if (!upstream.ok) {
@@ -106,9 +120,10 @@ export async function GET_fromMediaPath(
     return new Response('Not Found', { status: upstream.status === 404 ? 404 : 502 })
   }
 
-  return new Response(upstream.body, {
+  const body = await upstream.arrayBuffer()
+  return new Response(body, {
     status: 200,
-    headers: proxyResponseHeaders(upstream, cacheControl),
+    headers: proxyResponseHeaders(upstream, cacheControl, body.byteLength),
   })
 }
 
@@ -116,10 +131,9 @@ export async function HEAD_fromMediaPath(
   pathSegments: string[],
   cacheControl: string,
 ): Promise<Response> {
-  const upstreamUrl = parseAllowedMediaPath(pathSegments)
-  if (!upstreamUrl) {
-    return new Response(null, { status: 400 })
-  }
+  const resolution = resolveMediaPathSegments(pathSegments)
+  if (resolution.kind !== 'ok') return rejectionResponse(resolution, true)!
+  const { upstreamUrl } = resolution
 
   let upstream = await fetchUpstreamMedia(upstreamUrl, 'HEAD')
   if (upstream.status === 405 || upstream.status === 501) {
