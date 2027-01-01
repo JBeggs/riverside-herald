@@ -8,6 +8,14 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
+  if (pathname.startsWith('/media/') || pathname === '/api/media') {
+    const requestHeaders = new Headers(request.headers)
+    requestHeaders.delete('range')
+    requestHeaders.delete('if-range')
+    requestHeaders.set('x-pathname', pathname)
+    return NextResponse.next({ request: { headers: requestHeaders } })
+  }
+
   // Block image files and other static assets from being routed as pages
   const staticFileExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.pdf', '.css', '.js', '.ico', '.woff', '.woff2', '.ttf', '.eot']
   const isStaticFile = staticFileExtensions.some(ext => pathname.toLowerCase().endsWith(ext))
@@ -41,6 +49,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/media/:path*',
+    '/api/media',
     '/((?!_next/static|_next/image|favicon.ico|favicon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|pdf|css|js|ico|woff|woff2|ttf|eot)$).*)',
   ],
 }

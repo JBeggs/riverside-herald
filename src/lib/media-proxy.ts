@@ -176,8 +176,9 @@ export function absoluteProxyMediaUrl(absoluteUrl: string, siteOrigin?: string |
   return `${site}${relative}`
 }
 
+/** Browser may cache; CDN must revalidate so Vercel does not serve HTTP 206 byte ranges from edge cache. */
 export const MEDIA_PROXY_CACHE_PAGE =
-  'public, max-age=604800, s-maxage=604800, stale-while-revalidate=86400'
+  'public, max-age=604800, s-maxage=0, must-revalidate'
 
 export function mediaProxyUserAgent(): string {
   const slug = getMediaTenantPrefix()
