@@ -97,7 +97,7 @@ describe('cached article OG metadata', () => {
       height: 320,
       type: 'image/jpeg',
     })
-    expect(String((image as { url?: string } | undefined)?.url || '')).toContain('/api/media?src=')
+    expect(String((image as { url?: string } | undefined)?.url || '')).toContain('/media/riverside-herald/')
     expect((image as { secureUrl?: string } | undefined)?.secureUrl).toContain('https://')
     expect(cookiesMock).not.toHaveBeenCalled()
   })
@@ -137,7 +137,7 @@ describe('cached article OG metadata', () => {
       metadata.openGraph && 'images' in metadata.openGraph ? metadata.openGraph.images : undefined
     const image = Array.isArray(images) ? images[0] : images
     expect(String((image as { url?: string } | undefined)?.url || '')).toContain(
-      'https://riverside-herald.vercel.app/api/media',
+      'https://riverside-herald.vercel.app/media/riverside-herald/articles/hero-thumb.jpg',
     )
   })
 })

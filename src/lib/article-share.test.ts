@@ -34,19 +34,19 @@ describe('buildArticleWhatsAppMessage', () => {
 })
 
 describe('buildArticleShareImageUrl', () => {
-  it('proxies article thumbnail through /api/media', () => {
+  it('proxies article thumbnail through same-origin /media path', () => {
     process.env.NEXT_PUBLIC_SITE_URL = 'https://riverside.example'
     const url = buildArticleShareImageUrl(
       {
         title: 'Test',
         featured_media: {
-          thumbnail_url: '/media/news/hero-thumb.jpg',
-          file_url: '/media/news/hero.jpg',
+          thumbnail_url: '/media/riverside-herald/articles/hero-thumb.jpg',
+          file_url: '/media/riverside-herald/articles/hero.jpg',
         },
       },
       'https://riverside.example',
     )
-    expect(url).toContain('https://riverside.example/api/media?src=')
+    expect(url).toBe('https://riverside.example/media/riverside-herald/articles/hero-thumb.jpg')
   })
 })
 
@@ -57,8 +57,8 @@ describe('buildArticleOpenGraphImages', () => {
       {
         title: 'Test headline',
         featured_media: {
-          thumbnail_url: '/media/news/hero-thumb.jpg',
-          file_url: '/media/news/hero.jpg',
+          thumbnail_url: '/media/riverside-herald/articles/hero-thumb.jpg',
+          file_url: '/media/riverside-herald/articles/hero.jpg',
           thumbnail_width: 480,
           thumbnail_height: 320,
           mime_type: 'image/jpeg',
@@ -73,7 +73,7 @@ describe('buildArticleOpenGraphImages', () => {
       height: 320,
       type: 'image/jpeg',
       alt: 'Test headline',
-      secureUrl: expect.stringContaining('https://riverside.example/api/media?src='),
+      secureUrl: 'https://riverside.example/media/riverside-herald/articles/hero-thumb.jpg',
     })
   })
 
@@ -82,8 +82,8 @@ describe('buildArticleOpenGraphImages', () => {
       {
         title: 'Placeholder story',
         featured_media: {
-          thumbnail_url: '/media/news/hero-thumb.jpg',
-          file_url: '/media/news/hero.jpg',
+          thumbnail_url: '/media/riverside-herald/articles/hero-thumb.jpg',
+          file_url: '/media/riverside-herald/articles/hero.jpg',
         },
       },
       'https://riverside.example',

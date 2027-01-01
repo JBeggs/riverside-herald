@@ -44,6 +44,13 @@ const nextConfig = {
     ],
     unoptimized: true,
   },
+  async headers() {
+    const acceptRangesNone = [{ key: 'Accept-Ranges', value: 'none' }]
+    return [
+      { source: '/media/:path*', headers: acceptRangesNone },
+      { source: '/api/media', headers: acceptRangesNone },
+    ]
+  },
 }
 
 module.exports = nextConfig 
