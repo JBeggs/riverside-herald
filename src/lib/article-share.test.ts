@@ -34,7 +34,7 @@ describe('buildArticleWhatsAppMessage', () => {
 })
 
 describe('buildArticleShareImageUrl', () => {
-  it('proxies article thumbnail through /api/media', () => {
+  it('proxies article thumbnail through same-origin /media path', () => {
     process.env.NEXT_PUBLIC_SITE_URL = 'https://riverside.example'
     const url = buildArticleShareImageUrl(
       {
@@ -46,7 +46,7 @@ describe('buildArticleShareImageUrl', () => {
       },
       'https://riverside.example',
     )
-    expect(url).toContain('https://riverside.example/api/media?src=')
+    expect(url).toBe('https://riverside.example/media/news/hero-thumb.jpg')
   })
 })
 
@@ -73,7 +73,7 @@ describe('buildArticleOpenGraphImages', () => {
       height: 320,
       type: 'image/jpeg',
       alt: 'Test headline',
-      secureUrl: expect.stringContaining('https://riverside.example/api/media?src='),
+      secureUrl: 'https://riverside.example/media/news/hero-thumb.jpg',
     })
   })
 

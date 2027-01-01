@@ -10,7 +10,7 @@ describe('resolveLinkedInShareThumbnailUrl', () => {
         file_url: '/media/articles/social.jpg',
       },
     })
-    expect(url).toContain('https://riverside.example/api/media?src=')
+    expect(url).toBe('https://riverside.example/media/articles/social-thumb.jpg')
   })
 
   it('returns absolute placeholder when no article image exists', () => {

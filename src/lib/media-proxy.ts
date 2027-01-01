@@ -62,6 +62,23 @@ export function parseAllowedMediaSrc(src: string | null): URL | null {
   return upstreamUrl
 }
 
+/** Validate path segments for `/media/[...path]` (no traversal, backend /media/ only). */
+export function parseAllowedMediaPath(segments: string[]): URL | null {
+  if (!segments.length) return null
+  if (segments.some((part) => !part || part === '.' || part === '..' || part.includes('\\'))) {
+    return null
+  }
+  const pathname = `/media/${segments.join('/')}`
+  try {
+    const upstreamUrl = new URL(pathname, getBackendOrigin())
+    if (upstreamUrl.hostname !== getBackendMediaHostname()) return null
+    if (!upstreamUrl.pathname.startsWith('/media/')) return null
+    return upstreamUrl
+  } catch {
+    return null
+  }
+}
+
 export function isProxiableMediaUrl(url: string): boolean {
   if (!url || url.startsWith('data:')) return false
   if (url.startsWith('/images/') || url.startsWith('/image-')) return false
@@ -74,8 +91,29 @@ export function isProxiableMediaUrl(url: string): boolean {
   }
 }
 
-/** Browser-facing URL: same-origin /api/media when src is backend media. */
+/**
+ * Same-origin path for backend media. Ends with a real file extension (e.g. `.jpg`)
+ * so link-preview crawlers (WhatsApp) accept og:image URLs.
+ */
 export function proxyMediaUrl(absoluteUrl: string): string {
+  if (!absoluteUrl || !isProxiableMediaUrl(absoluteUrl)) return absoluteUrl
+  let mediaUrl = absoluteUrl
+  if (!mediaUrl.startsWith('http')) {
+    mediaUrl = `${getBackendOrigin()}${mediaUrl.startsWith('/') ? mediaUrl : `/${mediaUrl}`}`
+  }
+  try {
+    const parsed = new URL(mediaUrl)
+    if (parsed.hostname !== getBackendMediaHostname() || !parsed.pathname.startsWith('/media/')) {
+      return absoluteUrl
+    }
+    return parsed.pathname
+  } catch {
+    return absoluteUrl
+  }
+}
+
+/** Legacy query-string proxy URL (old shared links). */
+export function legacyQueryProxyMediaUrl(absoluteUrl: string): string {
   if (!absoluteUrl || !isProxiableMediaUrl(absoluteUrl)) return absoluteUrl
   let mediaUrl = absoluteUrl
   if (!mediaUrl.startsWith('http')) {
@@ -87,7 +125,7 @@ export function proxyMediaUrl(absoluteUrl: string): string {
 /** Absolute proxied URL for share / metadata. */
 export function absoluteProxyMediaUrl(absoluteUrl: string, siteOrigin?: string | null): string {
   const relative = proxyMediaUrl(absoluteUrl)
-  if (!relative.startsWith('/api/media')) return relative
+  if (!relative.startsWith('/media/')) return relative
   const site = (siteOrigin || getPublicSiteOrigin() || '').replace(/\/$/, '')
   if (!site) return absoluteUrl
   return `${site}${relative}`

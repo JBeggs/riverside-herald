@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GET_fromSrcParam, HEAD_fromSrcParam } from '@/lib/fetch-proxied-media'
+import {
+  GET_fromMediaPath,
+  GET_fromSrcParam,
+  HEAD_fromMediaPath,
+  HEAD_fromSrcParam,
+} from '@/lib/fetch-proxied-media'
 import { getBackendOrigin, MEDIA_PROXY_CACHE_PAGE } from '@/lib/media-proxy'
 
 const ALLOWED_SRC = `${getBackendOrigin()}/media/riverside-herald/articles/sample-thumb.jpg`
@@ -45,7 +50,7 @@ describe('fetch-proxied-media', () => {
     expect(res.headers.get('Content-Type')).toBe('image/jpeg')
     expect(res.headers.get('Content-Length')).toBe('3')
     expect(res.headers.get('Cache-Control')).toBe(MEDIA_PROXY_CACHE_PAGE)
-    expect(res.headers.get('Accept-Ranges')).toBe('bytes')
+    expect(res.headers.get('Accept-Ranges')).toBeNull()
     const bytes = new Uint8Array(await res.arrayBuffer())
     expect(bytes).toEqual(new Uint8Array([1, 2, 3]))
   })
@@ -54,6 +59,26 @@ describe('fetch-proxied-media', () => {
     const res = await HEAD_fromSrcParam(ALLOWED_SRC, MEDIA_PROXY_CACHE_PAGE)
     expect(res.status).toBe(200)
     expect(res.headers.get('Content-Type')).toBe('image/jpeg')
+    expect(res.headers.get('Content-Length')).toBe('12345')
+    expect(res.body).toBeNull()
+  })
+
+  it('proxies GET by /media path segments', async () => {
+    const res = await GET_fromMediaPath(
+      ['riverside-herald', 'articles', 'sample-thumb.jpg'],
+      MEDIA_PROXY_CACHE_PAGE,
+    )
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toBe('image/jpeg')
+    expect(res.headers.get('Accept-Ranges')).toBeNull()
+  })
+
+  it('proxies HEAD by /media path segments', async () => {
+    const res = await HEAD_fromMediaPath(
+      ['riverside-herald', 'articles', 'sample-thumb.jpg'],
+      MEDIA_PROXY_CACHE_PAGE,
+    )
+    expect(res.status).toBe(200)
     expect(res.headers.get('Content-Length')).toBe('12345')
     expect(res.body).toBeNull()
   })
